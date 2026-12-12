@@ -4,7 +4,7 @@
 
 Centaur Audit re-ranks public social traders by a transparent Audit Score instead of headline return, shows a receipt explaining every downgrade, links every claim back to the original post, audits the theses those traders back, and lets you paper-copy a trader with every assumption stated on screen. A trader can post a 400 percent winner and still be a bad person to follow: the sample may be tiny, one asset may carry the record, the trader may only ever be long, the windows may contradict each other, and many positions may never have been scored. Headline leaderboards hide this. Centaur Audit scores it and explains it in plain language, using only Centaur data.
 
-Live link: `https://cendit.onrender.com` (expected address once deployed with the included Render blueprint; Render adds a suffix if the name is taken)
+Live link: https://cendit.vercel.app (Vercel, deployed from `main`. It shows labelled sample data until `CENTAUR_API_KEY` is set in Vercel.)
 
 **Screens.** A dense dark-theme data product. The home screen is a leaderboard with a Headline rank / Audited rank toggle. Rows that move flash, and each row shows its rank change, for example `H#3 A#33 down 30`. Each trader opens a receipt with a rule-based verdict, a six-part score breakdown with the raw Centaur values, a 1D/7D/30D consistency table, concentration and direction bias, evidence quality, open positions and a position history linked to the source posts.
 
@@ -165,7 +165,21 @@ npm run check:key
 
 It scans every client bundle for the key value, `CENTAUR_API_KEY`, `x-api-key` and `api.centaur.io`, and the repository for the key value. It printed PASS on a build made with a test key.
 
-## 10. Deployment on Render
+## 10. Deployment
+
+The live site runs on Vercel at https://cendit.vercel.app. Render is documented as an alternative.
+
+### Vercel (live)
+
+The Vercel project `cendit` is connected to this GitHub repository, so every push to `main` deploys to production. `vercel.json` sets the build command to `npm run build`; Vercel installs dependencies itself, including dev dependencies, which the build needs for TypeScript.
+
+1. Add the key once, from the project folder: `vercel env add CENTAUR_API_KEY --environment production --sensitive` (on Windows PowerShell, `vercel.cmd`). Type the key at the prompt. It is stored only in Vercel.
+2. Redeploy so the key takes effect: `vercel deploy --prod`, or push a commit.
+3. Run the checks under Verify live data below against https://cendit.vercel.app.
+
+Vercel runs the app as serverless functions. Instances do not share memory, so each has its own cache and 429 back-off and the app spends somewhat more of the hourly allowance than on one long-lived server. At demo and judging traffic this stays well inside 1,000 requests an hour. The free plan does not sleep.
+
+### Render (alternative)
 
 Render runs a long-lived Node process, so the in-memory cache and the 429 back-off are shared by every request. The repository includes a Render Blueprint, `render.yaml`, so deployment is one form.
 
@@ -183,7 +197,7 @@ The free plan sleeps after about 15 minutes without traffic and the first reques
 
 Verify live data after deploy:
 
-1. Open `https://cendit.onrender.com/api/health` (or your service address). Expect `"mode": "live"`, `"keyConfigured": true` and `"upstream": {"ok": true}`.
+1. Open `https://cendit.vercel.app/api/health` (or your Render address). Expect `"mode": "live"`, `"keyConfigured": true` and `"upstream": {"ok": true}`.
 2. Open the home page. The yellow sample banner must be gone and the freshness line must read `Source: Centaur API, live`.
 3. Open a receipt and click an Original post link. It must open the real X or Telegram post.
 
@@ -192,8 +206,6 @@ Check the key is not exposed:
 1. In the browser, open developer tools, Network, reload. Every request goes to your own domain; none goes to `api.centaur.io`, and no request carries `x-api-key`.
 2. In Sources, search all files for the first characters of your key. Nothing should match.
 3. Locally, run `npm run build` then `npm run check:key` with the key in `.env.local`.
-
-Vercel also works, but serverless instances do not share memory, so the cache and back-off are per instance and you will spend more of the hourly allowance.
 
 ## 11. Demo script, 90 seconds
 
