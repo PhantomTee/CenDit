@@ -3,7 +3,7 @@
     "cendit": {
       "root": ".",
       "framework": "nextjs",
-      "buildCommand": "npm ci && npm run build"
+      "buildCommand": "npm run build"
     }
   },
   "rewrites": [

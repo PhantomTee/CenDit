@@ -173,11 +173,11 @@ Render runs a long-lived Node process, so the in-memory cache and the 429 back-o
 
 1. Sign in to https://dashboard.render.com with GitHub and allow Render to read the repository.
 2. Click the Deploy to Render button above, or choose New, Blueprint, and pick the repository.
-3. Render reads `render.yaml`: a free Node web service named `cendit`, build `npm ci && npm run build`, start `npm start`, health check `/api/health`, Node 22.
+3. Render reads `render.yaml`: a free Node web service named `cendit`, build `npm ci --include=dev && npm run build`, start `npm start`, health check `/api/health`, Node 22.
 4. Render asks for `CENTAUR_API_KEY`. Paste your key there and nowhere else. Optionally add `CENTAUR_SAMPLE_START` later under Environment.
 5. Click Apply. The first build takes a few minutes. Render sets `PORT`, which `next start` reads, and redeploys on every push to `main`.
 
-Without the blueprint: New, Web Service, connect the repository, Runtime Node, build `npm ci && npm run build`, start `npm start`, then add `CENTAUR_API_KEY` under Environment.
+Without the blueprint: New, Web Service, connect the repository, Runtime Node, build `npm ci --include=dev && npm run build`, start `npm start`, then add `CENTAUR_API_KEY` under Environment.
 
 The free plan sleeps after about 15 minutes without traffic and the first request after that takes up to a minute, which also empties the in-memory cache. Open the site a minute before recording the demo or judging, or use a paid instance.
 
