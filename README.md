@@ -4,7 +4,7 @@
 
 Centaur Audit re-ranks public social traders by a transparent Audit Score instead of headline return, shows a receipt explaining every downgrade, links every claim back to the original post, audits the theses those traders back, and lets you paper-copy a trader with every assumption stated on screen. A trader can post a 400 percent winner and still be a bad person to follow: the sample may be tiny, one asset may carry the record, the trader may only ever be long, the windows may contradict each other, and many positions may never have been scored. Headline leaderboards hide this. Centaur Audit scores it and explains it in plain language, using only Centaur data.
 
-Live link: `https://<your-service>.onrender.com` (placeholder, fill in after deploy)
+Live link: `https://cendit.onrender.com` (expected address once deployed with the included Render blueprint; Render adds a suffix if the name is taken)
 
 **Screens.** A dense dark-theme data product. The home screen is a leaderboard with a Headline rank / Audited rank toggle. Rows that move flash, and each row shows its rank change, for example `H#3 A#33 down 30`. Each trader opens a receipt with a rule-based verdict, a six-part score breakdown with the raw Centaur values, a 1D/7D/30D consistency table, concentration and direction bias, evidence quality, open positions and a position history linked to the source posts.
 
@@ -167,17 +167,23 @@ It scans every client bundle for the key value, `CENTAUR_API_KEY`, `x-api-key` a
 
 ## 10. Deployment on Render
 
-Render runs a long-lived Node process, so the in-memory cache and the 429 back-off are shared by every request.
+Render runs a long-lived Node process, so the in-memory cache and the 429 back-off are shared by every request. The repository includes a Render Blueprint, `render.yaml`, so deployment is one form.
 
-1. Push this repository to GitHub. Check that `.env.local` is not in the commit.
-2. In Render, choose New, Web Service, and connect the repository.
-3. Runtime Node. Build command `npm install && npm run build`. Start command `npm start`.
-4. Under Environment add `CENTAUR_API_KEY` with your key. Optionally add `CENTAUR_SAMPLE_START`. Set `NODE_VERSION` to `20` or newer if Render asks.
-5. Deploy. Render sets `PORT`, which `next start` reads.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/PhantomTee/CenDit)
+
+1. Sign in to https://dashboard.render.com with GitHub and allow Render to read the repository.
+2. Click the Deploy to Render button above, or choose New, Blueprint, and pick the repository.
+3. Render reads `render.yaml`: a free Node web service named `cendit`, build `npm ci && npm run build`, start `npm start`, health check `/api/health`, Node 22.
+4. Render asks for `CENTAUR_API_KEY`. Paste your key there and nowhere else. Optionally add `CENTAUR_SAMPLE_START` later under Environment.
+5. Click Apply. The first build takes a few minutes. Render sets `PORT`, which `next start` reads, and redeploys on every push to `main`.
+
+Without the blueprint: New, Web Service, connect the repository, Runtime Node, build `npm ci && npm run build`, start `npm start`, then add `CENTAUR_API_KEY` under Environment.
+
+The free plan sleeps after about 15 minutes without traffic and the first request after that takes up to a minute, which also empties the in-memory cache. Open the site a minute before recording the demo or judging, or use a paid instance.
 
 Verify live data after deploy:
 
-1. Open `https://<your-service>.onrender.com/api/health`. Expect `"mode": "live"`, `"keyConfigured": true` and `"upstream": {"ok": true}`.
+1. Open `https://cendit.onrender.com/api/health` (or your service address). Expect `"mode": "live"`, `"keyConfigured": true` and `"upstream": {"ok": true}`.
 2. Open the home page. The yellow sample banner must be gone and the freshness line must read `Source: Centaur API, live`.
 3. Open a receipt and click an Original post link. It must open the real X or Telegram post.
 

@@ -1,0 +1,17 @@
+# Render Blueprint for Centaur Audit.
+# New > Blueprint in the Render dashboard, pick this repository, then type your
+# CENTAUR_API_KEY when Render asks. The key is stored only in Render, never in this file.
+services:
+  - type: web
+    name: cendit
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CENTAUR_API_KEY
+        sync: false
