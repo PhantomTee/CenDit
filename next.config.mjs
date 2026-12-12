@@ -2,8 +2,9 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // sanitize-html is server-only; keep it out of client bundles.
-  serverExternalPackages: ["sanitize-html"],
+  // sanitize-html is reached only through src/lib/data/service.ts, which imports
+  // "server-only", so it never reaches client bundles. It is bundled rather than
+  // external because its parser, htmlparser2, ships as ES modules only.
   async headers() {
     return [
       {
