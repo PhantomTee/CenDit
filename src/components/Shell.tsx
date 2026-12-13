@@ -186,24 +186,27 @@ export function Rail({ sample }: { sample: boolean }) {
   const [menu, setMenu] = useState(false);
   return (
     <>
-      <nav className="rail" aria-label="Main">
+      <nav className={`rail${menu ? " open" : ""}`} aria-label="Main">
         <a className="mark" href="/" aria-label="Centaur Audit leaderboard">
           <BrandMark />
+          <span className="rail-label" aria-hidden="true">
+            Centaur Audit
+          </span>
         </a>
         {SCREENS.map((s) => (
-          <a key={s.href} className="rail-link" href={s.href} aria-current={isActive(path, s.href) ? "page" : undefined} aria-label={s.label}>
-            {ICONS[s.icon]}
-            <span className="tip" aria-hidden="true">
-              {s.label}
+          <a key={s.href} className="rail-link" href={s.href} aria-current={isActive(path, s.href) ? "page" : undefined}>
+            <span aria-hidden="true" style={{ display: "contents" }}>
+              {ICONS[s.icon]}
             </span>
+            <span className="rail-label">{s.label}</span>
           </a>
         ))}
         <span className="spacer" />
-        <button type="button" className="rail-link" data-menu-trigger aria-expanded={menu} aria-label="Appearance and shortcuts" onClick={() => setMenu((m) => !m)}>
-          {ICONS.theme}
-          <span className="tip" aria-hidden="true">
-            Appearance
+        <button type="button" className="rail-link" data-menu-trigger aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <span aria-hidden="true" style={{ display: "contents" }}>
+            {ICONS.theme}
           </span>
+          <span className="rail-label">Appearance</span>
         </button>
       </nav>
       {menu && <AppearanceMenu onClose={() => setMenu(false)} sample={sample} />}
