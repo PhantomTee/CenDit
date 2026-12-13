@@ -1,8 +1,9 @@
 "use client";
 import { usePathname } from "next/navigation";
 
-const LINKS = [
+export const NAV_LINKS = [
   ["/", "Leaderboard"],
+  ["/map", "Position map"],
   ["/search", "Search"],
   ["/theses", "Theses"],
   ["/signals", "Signals"],
@@ -16,7 +17,7 @@ export function Nav() {
   const path = usePathname();
   return (
     <nav className="nav" aria-label="Main">
-      {LINKS.map(([href, label]) => {
+      {NAV_LINKS.map(([href, label]) => {
         const active = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <a key={href} href={href} aria-current={active ? "page" : undefined}>

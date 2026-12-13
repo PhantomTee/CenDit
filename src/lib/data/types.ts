@@ -198,3 +198,65 @@ export interface AuditCardData {
   auditedRank: number | null;
   rankedCount: number | null;
 }
+
+/* ------------------------------ Position map ------------------------------ */
+
+export type MapSide = "long" | "short" | "flat";
+
+/** A trader bubble: one top-50 leaderboard trader. Score and band are Centaur Audit computations. */
+export interface MapTrader {
+  traderId: number;
+  name: string;
+  handle: string | null;
+  platform: "X" | "TELEGRAM" | null;
+  avatarUrl: string | null;
+  score: number;
+  band: Band;
+  headlineRank: number;
+  auditedRank: number;
+  scored: number | null;
+  plain: string;
+  /** Distinct assets this trader holds open now. */
+  openAssets: number;
+  openPositions: number;
+}
+
+/** An asset bubble: an asset at least one mapped trader holds open. Counts are distinct traders, by their net side on the asset. */
+export interface MapAsset {
+  id: number;
+  symbol: string;
+  name: string;
+  holders: number;
+  longTraders: number;
+  shortTraders: number;
+  passLong: number;
+  passShort: number;
+  restLong: number;
+  restShort: number;
+  /** Mean Centaur currentReturnPercentage across its open positions with a price; null when none had one. */
+  meanOpenReturnPct: number | null;
+  /** Pass traders lean one way, Caution and Fail traders the other. A Centaur Audit computation. */
+  split: boolean;
+}
+
+/** A line between a trader and an asset: that trader's open positions on the asset. */
+export interface MapLink {
+  traderId: number;
+  assetId: number;
+  long: number;
+  short: number;
+  side: MapSide;
+  meanOpenReturnPct: number | null;
+}
+
+export interface PositionMapData {
+  window: WindowKey;
+  traders: MapTrader[];
+  assets: MapAsset[];
+  links: MapLink[];
+  positionsRead: number;
+  /** True when Centaur had more open positions than this map read. */
+  truncated: boolean;
+  /** Assets left off the map to keep it readable (fewest holders first). */
+  hiddenAssets: number;
+}

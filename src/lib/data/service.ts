@@ -10,6 +10,7 @@ import type {
   EventsData,
   Horizon,
   MessagesData,
+  OpenPosition,
   OpenPositionsData,
   PositionsData,
   RankingsQueryBody,
@@ -29,6 +30,7 @@ import { cached, TTL, type Cached } from "@/lib/cache";
 import { computeAudit, WINDOWS, type AuditInput, type EvidenceInput, type WindowKey } from "@/lib/audit/score";
 import { buildVerdict, plainVerdict, reasonPhrase } from "@/lib/audit/verdict";
 import { SEARCH_RESULT_LIMIT } from "@/lib/search";
+import { buildPositionMap } from "@/lib/positionMap";
 import { thesisStrength, type ThesisStatusKey } from "@/lib/audit/thesis";
 import { safeUrl, sanitizeMessageText } from "@/lib/sanitize";
 import type {
@@ -39,6 +41,7 @@ import type {
   LeaderboardData,
   LeaderboardRow,
   OpenRow,
+  PositionMapData,
   PositionRow,
   ReceiptData,
   SignalBlock,
@@ -775,6 +778,73 @@ export async function getAuditCard(traderId: number, window: WindowKey): Promise
       rankedCount: row ? rankedCount : null,
     },
     freshness: fresh.get(),
+  };
+}
+
+/* ------------------------------ Position map ------------------------------ */
+
+const MAP_PAGES = 3;
+
+/** Open positions for a set of traders, up to MAP_PAGES pages of 200. Says when Centaur had more. */
+async function openPositionsFor(ids: number[]): Promise<Cached<{ rows: OpenPosition[]; truncated: boolean }>> {
+  return cached(`open:map:${keyIds(ids)}`, TTL.positions, async () => {
+    const rows: OpenPosition[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < MAP_PAGES; page++) {
+      const q: Record<string, string | number | number[]> = { traderIds: ids, limit: 200 };
+      if (cursor) q.cursor = cursor;
+      const res = await centaur().get<OpenPositionsData>("/positions/open", q);
+      rows.push(...res.data.results);
+      cursor = res.data.meta.hasMore ? res.data.meta.nextCursor : null;
+      if (!cursor) return { rows, truncated: false };
+    }
+    return { rows, truncated: true };
+  });
+}
+
+/**
+ * The Position Map: the current top-50 leaderboard traders as bubbles, the assets they hold open as bubbles,
+ * and a line for each trader's open positions on an asset. Uses the cached leaderboard plus GET /v2/positions/open.
+ */
+export async function getPositionMap(window: WindowKey): Promise<{ data: PositionMapData; freshness: Freshness }> {
+  const fresh = new Fresh(window);
+  const lb = await getLeaderboard(window, null);
+  const rows = lb.data.rows;
+  const ids = rows.map((r) => r.identity.traderId);
+  const open = ids.length ? fresh.add(await openPositionsFor(ids)) : { rows: [], truncated: false };
+  let refs = new Map<number, AssetRef>();
+  try {
+    refs = fresh.add(await assetsById(open.rows.map((o) => o.assetId)));
+  } catch {
+    /* symbols are labels only; ids are shown instead */
+  }
+  const built = buildPositionMap(
+    rows.map((r) => ({
+      traderId: r.identity.traderId,
+      name: r.identity.name,
+      handle: r.identity.handle,
+      platform: r.identity.platform,
+      avatarUrl: r.identity.avatarUrl,
+      score: r.audit.score,
+      band: r.audit.band,
+      headlineRank: r.headlineRank,
+      auditedRank: r.auditedRank,
+      scored: r.input.windows[window].scored,
+      plain: plainVerdict(r.audit, r.input),
+    })),
+    open.rows,
+    refs,
+  );
+  const merged = fresh.get();
+  const lbFresh = lb.freshness;
+  return {
+    data: { window, ...built, positionsRead: open.rows.length, truncated: open.truncated },
+    freshness: {
+      ...merged,
+      fetchedAt: lbFresh.fetchedAt < merged.fetchedAt ? lbFresh.fetchedAt : merged.fetchedAt,
+      stale: merged.stale || lbFresh.stale,
+      staleReason: merged.staleReason ?? lbFresh.staleReason,
+    },
   };
 }
 

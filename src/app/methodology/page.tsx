@@ -179,6 +179,17 @@ none fired, Pass      "Clears every check: sample, coverage, consistency, concen
         &quot;Only 8 scored calls in 30D. Too few to trust yet.&quot;, a unit test in tests/share.test.ts.
       </p>
 
+      <h2 id="map">Position map flag (our computation)</h2>
+      <div className="formula">{`side of a trader on an asset = long if their open longs outnumber their open shorts there,
+                                short if the shorts outnumber the longs, otherwise flat
+Pass lean  = sign(Pass traders long  - Pass traders short)
+Rest lean  = sign(Caution and Fail traders long - Caution and Fail traders short)
+flagged    = Pass lean and Rest lean are both non-zero and point opposite ways`}</div>
+      <p className="small">
+        Positions come from GET /v2/positions/open for the traders on the current leaderboard. A flag says only that the two groups disagree now. It
+        is not a signal to trade.
+      </p>
+
       <h2 id="thesis">Thesis Strength (our computation)</h2>
       <div className="formula">{`Strength = 100 * ( ${STRENGTH_WEIGHTS.backerQuality} * backer quality
                + ${STRENGTH_WEIGHTS.breadth} * min(1, backerCount / ${BREADTH_FULL_AT})

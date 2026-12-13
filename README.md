@@ -6,7 +6,7 @@ Centaur Audit re-ranks public social traders by a transparent Audit Score instea
 
 Live link: https://cendit.vercel.app (Vercel, deployed from `main`. It shows labelled sample data until `CENTAUR_API_KEY` is set in Vercel.)
 
-**Screens.** A dense dark-theme data product. The home screen is a leaderboard with a Headline rank / Audited rank toggle. Rows that move flash, and each row shows its rank change, for example `H#3 A#33 down 30`. Each trader opens a receipt with a rule-based verdict, a six-part score breakdown with the raw Centaur values, a 1D/7D/30D consistency table, concentration and direction bias, evidence quality, open positions and a position history linked to the source posts.
+**Screens.** A dense trading-terminal layout in light and dark themes (Dark, Light or follow the system), with an icon rail, a figures bar and framed panels, and a phone layout with a bottom tab bar. Ctrl K (Cmd K on a Mac) finds any trader or screen. The home screen is an audit dashboard: overview figures, a slope chart from headline rank to audited rank, the most common downgrade reasons, and the leaderboard with a Headline rank / Audited rank toggle. Rows that move flash, and each row shows its rank change, for example `H#3 A#33 down 30`. Each trader opens a receipt with a rule-based verdict, a six-part score breakdown with the raw Centaur values, a 1D/7D/30D consistency table, concentration and direction bias, evidence quality, open positions and a position history linked to the source posts.
 
 ## 1. What it does
 
@@ -21,6 +21,7 @@ Live link: https://cendit.vercel.app (Vercel, deployed from `main`. It shows lab
 | 7 | Methodology page with every formula, weight, threshold, band and the worked example | Built |
 | 8 | Audit Card: every receipt link shows a 1200 x 630 preview image on X and Telegram with the score, band, headline and audited rank, a plain-English verdict line and coverage; Share on X, Share on Telegram and Copy link on the receipt; nothing is posted automatically | Built |
 | 9 | Trader search: audit any trader in the Centaur trader directory by name or handle, not only the top 50 | Built |
+| 10 | Position map: an interactive bubble map of the top 50 traders and every asset they hold open, lines coloured long or short, and a flag on assets where traders who pass the audit sit on the other side from the rest; drag, zoom, keyboard and a table view | Built |
 | - | Webhooks | Not built, see Architecture |
 
 Nothing from the priority list was cut.
@@ -42,6 +43,7 @@ The browser never calls Centaur. It calls this app's `/api/*` routes, which call
 | Thesis detail | `POST /v2/thesis-feedback` | Agree (`up`) or disagree (`down`), live mode only |
 | Signals | `GET /v2/signals/crowd-fade`, `/smart-money`, `/trending` | Position Intelligence views with `currentQuoteAt` |
 | Signals | `GET /v2/assets?assetRefs=` | Asset lookup; 422 `AMBIGUOUS_IDENTIFIER` shows the candidates |
+| Position map | `GET /v2/positions/open?traderIds=` (batched, up to 3 pages of 200) plus the cached leaderboard and `GET /v2/assets` | Which assets each top-50 trader holds open now, the direction, and `currentReturnPercentage` from stored prices |
 | Search | `GET /v2/traders?search=` | Trader directory (`directory.read`): name, display name, handle, platform. Matches name, slug, display name, handle or profile URL |
 | Audit Card | Same reads as the receipt (`/v2/traders/stats`, `/v2/events`, `/v2/assets`) plus the cached leaderboard for ranks | Score, band, ranks and coverage drawn into the preview image |
 | Health | `GET https://api.centaur.io/healthz` | Upstream health |
@@ -124,8 +126,10 @@ One Next.js 15 App Router repository in TypeScript strict mode. No database, no 
 - `src/lib/audit/score.ts`, `verdict.ts`, `simulate.ts`, `thesis.ts`: pure functions, no network, no framework imports.
 - `src/lib/cache.ts`: process-wide in-memory cache. Rankings and stats 60 minutes, positions and events 15 minutes, signal views 15 minutes, theses and assets 6 hours. Concurrent requests share one upstream call. On upstream failure the last good copy is served with a visible stale banner.
 - Rate limits: on 429 the client stops calling Centaur until `Retry-After` passes (15 minutes when absent) and the cache serves stale data. There is no retry loop. A cold leaderboard load costs about 4 to 8 requests; a receipt about 5; the theses screen 1 list plus 1 per thesis (up to 30), cached for 6 hours. Normal use stays far below 1,000 requests per hour.
-- `src/app/api/*`: `leaderboard`, `traders/[id]`, `traders/search`, `theses`, `theses/[id]`, `thesis-feedback`, `signals`, `assets/resolve`, `health`.
+- `src/app/api/*`: `leaderboard`, `traders/[id]`, `traders/search`, `map`, `theses`, `theses/[id]`, `thesis-feedback`, `signals`, `assets/resolve`, `health`.
 - Audit Card: `src/lib/card.tsx` draws the image with Next.js `ImageResponse` (`next/og`); `src/app/trader/[id]/opengraph-image.tsx` and `twitter-image.tsx` serve it, and `generateMetadata` in `src/app/trader/[id]/page.tsx` writes the link-preview title and description. The card reuses the leaderboard row when the trader is on it, so table, receipt and card show one score. Images are cached at the edge for an hour; a failed read draws a plain "open the link" card instead of a broken preview. The plain verdict line comes from fixed rules in `plainVerdict` (`src/lib/audit/verdict.ts`); no language model writes it.
+- Position map: `src/lib/positionMap.ts` is a pure function that turns open positions into trader bubbles, asset bubbles and links (a trader's side on an asset is their net direction across their open positions there). `src/components/PositionMap.tsx` lays it out with `d3-force` before the first paint, so nothing moves until you drag. A cold map costs 1 to 3 open-position requests on top of the cached leaderboard, cached 15 minutes.
+- Themes: CSS variables for light and dark in `src/app/globals.css`; a small script in `<head>` applies the saved choice before paint. Green and red mean direction only; audit bands use their own tones plus a shape.
 - Search is debounced, needs 2 characters, and is cached for 6 hours per query, so typing does not spend the hourly allowance.
 - Evidence counts are stored per trader for 60 minutes so the leaderboard, receipt, compare and thesis screens always show the same score for the same trader.
 - Storage: none required. Upserts by ID are not needed because nothing is persisted; every read is fresh within its cache time, so deleted or re-created Centaur IDs simply disappear on the next read.
@@ -223,7 +227,7 @@ The numbers below are from **sample mode** and must be replaced with live number
 | 0 to 8 s | "This trader is number 5 on Centaur's 30-day leaderboard. Would you copy them?" | Home page, 30D, Headline rank selected. Point at the trader |
 | 8 to 25 s | "Switch to audited rank. They fall to number 31. Open the receipt: 8 scored calls, 42 percent coverage, a negative median while the average is positive, and almost every call is long. Fail, with every reason and the original posts linked." | Click Audited rank, point at the "Biggest fall" line, open the receipt, point at the verdict and an Original post link. In sample mode this is Headline Hunter, the Section 6 worked example |
 | 25 to 45 s | "Every receipt is one click from your timeline. This is the Audit Card that appears when the link is posted on X." | Click Preview card, then Share on X and show the prefilled post (do not post in the recording unless you mean to) |
-| 45 to 65 s | "It is not only the top 50. Search any trader Centaur tracks by name or handle and get a fresh receipt." | Click Search, type a handle, open the result, show its card |
+| 45 to 65 s | "Where is the audited money right now? Each bubble is a trader or an asset they hold open. On SOL, the traders who pass are short while the rest are long." | Open Position map, click the dashed-ringed asset, point at the Pass and Others bars. Then Ctrl K, type a handle, open any trader outside the top 50 |
 | 65 to 80 s | "Now a trader who passes, and a paper copy with fee, slippage and delay on screen, because Centaur gives percentage returns, not size or execution." | Open audited number 1, click Paper copy, show the assumptions box and equity curve |
 | 80 to 90 s | "Live Centaur data: rankings, stats, events, positions, theses and the trader directory. Do not copy the headline. Audit the trader." | Back to the leaderboard. End on the live link |
 
