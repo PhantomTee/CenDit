@@ -188,3 +188,44 @@ export function clusterTraders(
   for (const c of clusters) for (const m of c.members) clusterOf.set(m, c.id);
   return { traderIds: ids, edges, clusterOf, clusters };
 }
+
+/* ------------------------------ Shareable asset split ------------------------------ */
+
+export type Lean = "long" | "short" | "split evenly";
+
+/** Which way a group leans from its count of long and short traders; null when nobody in it is long or short. */
+export function lean(long: number, short: number): Lean | null {
+  if (long + short === 0) return null;
+  return long > short ? "long" : short > long ? "short" : "split evenly";
+}
+
+/** One sentence on where traders who pass the audit sit on an asset compared with the rest. */
+export function splitHeadline(a: MapAsset): string {
+  const pass = lean(a.passLong, a.passShort);
+  const rest = lean(a.restLong, a.restShort);
+  if (!pass && !rest) return `The top traders on ${a.symbol} hold it both long and short.`;
+  if (!pass) return `No trader who passes the audit is long or short ${a.symbol}. The rest are ${rest}.`;
+  if (!rest) return `Only traders who pass the audit are long or short ${a.symbol}, and they are ${pass}.`;
+  if (pass === rest) return `On ${a.symbol}, traders who pass the audit and the rest are both ${pass}.`;
+  return `On ${a.symbol}, traders who pass the audit are ${pass}. The rest are ${rest}.`;
+}
+
+/** The asset's part of a share link: its symbol when that is URL-safe, otherwise its Centaur asset id. */
+export function assetSlug(a: Pick<MapAsset, "id" | "symbol">): string {
+  return /^[A-Za-z0-9._-]+$/.test(a.symbol) ? a.symbol : String(a.id);
+}
+
+/** Finds the asset a share link names: by symbol first (any case), then by asset id. */
+export function findAsset<T extends Pick<MapAsset, "id" | "symbol">>(assets: T[], key: string): T | undefined {
+  let k = key;
+  try {
+    k = decodeURIComponent(key);
+  } catch {
+    // A malformed escape is matched as typed.
+  }
+  k = k.trim();
+  if (!k) return undefined;
+  const bySymbol = assets.find((a) => a.symbol.toLowerCase() === k.toLowerCase());
+  if (bySymbol) return bySymbol;
+  return /^\d+$/.test(k) ? assets.find((a) => a.id === Number(k)) : undefined;
+}

@@ -3,7 +3,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Band } from "@/lib/audit/score";
 import type { MapAsset, MapSide, MapTrader, PositionMapData } from "@/lib/data/types";
-import { clusterTraders, MIN_SHARED_ASSETS, type TraderCluster, type TraderEdge } from "@/lib/positionMap";
+import { assetSlug, clusterTraders, findAsset, MIN_SHARED_ASSETS, splitHeadline, type TraderCluster, type TraderEdge } from "@/lib/positionMap";
 import { Avatar, BandBadge, Empty, ErrorState, FreshnessLabel, Loading, Pct, useApi } from "./ui";
 
 /* ------------------------------ Model ------------------------------ */
@@ -77,7 +77,8 @@ const fmtShare = (v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(1));
 
 /* ------------------------------ Page ------------------------------ */
 
-export function PositionMap() {
+/** `initialAsset` is the asset a share link names (symbol or id); the map opens on it once the data loads. */
+export function PositionMap({ initialAsset }: { initialAsset?: string } = {}) {
   const [win, setWin] = useState<Win>("30D");
   const res = useApi<PositionMapData>(`/api/map?window=${win}`);
   const data = res.state === "ok" ? res.data : null;
@@ -101,6 +102,24 @@ export function PositionMap() {
     setFocus(id);
     setColourBy(id === null ? "cluster" : "side");
   }, []);
+
+  // Open on the asset from the link, once.
+  const pending = useRef(initialAsset);
+  useEffect(() => {
+    if (!data || pending.current === undefined) return;
+    const a = findAsset(data.assets, pending.current);
+    pending.current = undefined;
+    if (a) chooseFocus(a.id);
+  }, [data, chooseFocus]);
+
+  // Keep the address bar on the asset in view, so copying it shares the same split.
+  useEffect(() => {
+    if (!data || pending.current !== undefined) return;
+    const a = focus === null ? null : data.assets.find((x) => x.id === focus);
+    const path = a ? `/map/${assetSlug(a)}` : "/map";
+    if (globalThis.location && location.pathname !== path) history.replaceState(history.state, "", path);
+    document.title = a ? `${a.symbol}: where the audited traders sit - Centaur Audit` : "Position map - Centaur Audit";
+  }, [data, focus]);
 
   const model = useMemo(() => (data ? buildModel(data, focus) : null), [data, focus]);
   const asset = data && focus !== null ? data.assets.find((a) => a.id === focus) ?? null : null;
@@ -151,6 +170,7 @@ export function PositionMap() {
                 grouped={grouped}
                 win={win}
                 onWin={setWin}
+                sample={res.freshness.source === "sample"}
               />
               <button type="button" className="bm-list-toggle" aria-expanded={listOpen} onClick={() => setListOpen((o) => !o)}>
                 <ListIcon />
@@ -208,6 +228,7 @@ function FocusCard({
   grouped,
   win,
   onWin,
+  sample,
 }: {
   data: PositionMapData;
   model: Model;
@@ -219,6 +240,7 @@ function FocusCard({
   grouped: boolean;
   win: Win;
   onWin: (w: Win) => void;
+  sample: boolean;
 }) {
   const top = model.clusters[0];
   const splits = data.assets.filter((a) => a.split);
@@ -248,6 +270,7 @@ function FocusCard({
               Pass traders lean {asset.passLong > asset.passShort ? "long" : "short"}. Caution and Fail traders lean {asset.restLong > asset.restShort ? "long" : "short"}.
             </p>
           )}
+          <ShareSplit asset={asset} win={win} sample={sample} />
         </>
       ) : (
         <p className="bm-sub">
@@ -286,6 +309,51 @@ function FocusCard({
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Share an asset split ------------------------------ */
+
+/**
+ * Share the split on one asset. The link opens the map on that asset, and X and Telegram show the split card
+ * (map/[asset]/opengraph-image.tsx) when it is posted. Nothing is posted automatically.
+ */
+function ShareSplit({ asset, win, sample }: { asset: MapAsset; win: Win; sample: boolean }) {
+  const [origin, setOrigin] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setOrigin(globalThis.location?.origin ?? ""), []);
+  const path = `/map/${assetSlug(asset)}`;
+  const url = `${origin}${path}`;
+  // The card uses 30D audit bands, so the text quotes the split only when the map is on 30D too.
+  const text = win === "30D" ? `${splitHeadline(asset)} Top Centaur traders, audited.` : `Where the top Centaur traders sit on ${asset.symbol} now, audited.`;
+  const full = `${sample ? "Sample data. " : ""}${text}`;
+  return (
+    <div className="bm-share-row" role="group" aria-label={`Share the ${asset.symbol} split`}>
+      <a className="bm-mini primary" href={`https://x.com/intent/post?text=${encodeURIComponent(full)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer">
+        Share on X
+      </a>
+      <a className="bm-mini" href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(full)}`} target="_blank" rel="noopener noreferrer">
+        Telegram
+      </a>
+      <button
+        type="button"
+        className="bm-mini"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } catch {
+            setCopied(false);
+          }
+        }}
+      >
+        {copied ? "Link copied" : "Copy link"}
+      </button>
+      <a className="bm-mini" href={`${path}/opengraph-image`} target="_blank" rel="noopener noreferrer">
+        See card
+      </a>
     </div>
   );
 }

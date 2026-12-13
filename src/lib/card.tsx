@@ -6,8 +6,9 @@ import "server-only";
 import { ImageResponse } from "next/og";
 import type { Band } from "@/lib/audit/score";
 import { dataMode } from "@/lib/centaur/client";
-import { getAuditCard } from "@/lib/data/service";
-import type { AuditCardData } from "@/lib/data/types";
+import { getAuditCard, getPositionMap } from "@/lib/data/service";
+import type { AuditCardData, MapAsset } from "@/lib/data/types";
+import { findAsset, splitHeadline } from "@/lib/positionMap";
 
 export const CARD_SIZE = { width: 1200, height: 630 };
 export const CARD_ALT = "Centaur Audit card: this trader's Audit Score, band and the main reason, built on Centaur data.";
@@ -37,7 +38,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Frame({ sample, children }: { sample: boolean; children: React.ReactNode }) {
+const AUDIT_FOOTER = "Public calls tracked by Centaur only. Audit Score is a Centaur Audit computation. Not financial advice.";
+
+function Frame({ sample, children, footer = AUDIT_FOOTER }: { sample: boolean; children: React.ReactNode; footer?: string }) {
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: C.bg, color: C.text, padding: "44px 56px", fontFamily: "sans-serif" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -52,7 +55,7 @@ function Frame({ sample, children }: { sample: boolean; children: React.ReactNod
       </div>
       {children}
       <div style={{ display: "flex", marginTop: "auto", fontSize: 20, color: C.muted }}>
-        Public calls tracked by Centaur only. Audit Score is a Centaur Audit computation. Not financial advice.
+        {footer}
       </div>
     </div>
   );
@@ -142,4 +145,96 @@ export async function renderAuditCard(rawId: string): Promise<ImageResponse> {
       "cache-control": cacheable ? "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=60",
     },
   });
+}
+
+/* ------------------------------ Asset split card ------------------------------ */
+
+export const SPLIT_ALT = "Centaur Audit position split: whether the top traders who pass the audit hold this asset on the same side as the rest, built on Centaur open positions.";
+const SPLIT_FOOTER = "Open positions from Centaur now. Audit bands are Centaur Audit computations. Not a signal to trade, not financial advice.";
+const SIDE = { long: "#2bd48b", short: "#ff5a5f" };
+
+function SplitBar({ label, long, short }: { label: string; long: number; short: number }) {
+  const total = long + short;
+  return (
+    <div style={{ display: "flex", alignItems: "center", marginTop: 22 }}>
+      <div style={{ display: "flex", width: 330, fontSize: 28, color: C.muted }}>{label}</div>
+      <div style={{ display: "flex", flex: 1, height: 34, borderRadius: 6, overflow: "hidden", background: C.panel, border: `1px solid ${C.line}` }}>
+        {total > 0 && <div style={{ display: "flex", width: `${(long / total) * 100}%`, background: SIDE.long }} />}
+        {total > 0 && <div style={{ display: "flex", width: `${(short / total) * 100}%`, background: SIDE.short }} />}
+      </div>
+      <div style={{ display: "flex", width: 250, justifyContent: "flex-end", fontSize: 28, fontWeight: 700 }}>
+        {total === 0 ? (
+          <div style={{ display: "flex", color: C.muted, fontWeight: 400 }}>none</div>
+        ) : (
+          <div style={{ display: "flex" }}>
+            <div style={{ display: "flex", color: SIDE.long }}>{`${long} long`}</div>
+            <div style={{ display: "flex", color: SIDE.short, marginLeft: 18 }}>{`${short} short`}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function splitBody(a: MapAsset, traders: number) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", alignItems: "baseline", marginTop: 24 }}>
+        <div style={{ display: "flex", fontSize: 76, fontWeight: 800 }}>{a.symbol}</div>
+        <div style={{ display: "flex", fontSize: 30, color: C.muted, marginLeft: 20, maxWidth: 420, overflow: "hidden", whiteSpace: "nowrap" }}>{a.name}</div>
+        <div style={{ display: "flex", marginLeft: "auto", fontSize: 24, color: C.muted }}>{`${a.holders} of the top ${traders} traders hold it open`}</div>
+      </div>
+      <div style={{ display: "flex", fontSize: 44, fontWeight: 700, marginTop: 18, lineHeight: 1.22 }}>{splitHeadline(a)}</div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 14 }}>
+        <SplitBar label="Pass the audit" long={a.passLong} short={a.passShort} />
+        <SplitBar label="Caution and Fail" long={a.restLong} short={a.restShort} />
+      </div>
+      {a.split && (
+        <div style={{ display: "flex", marginTop: 26, fontSize: 24, fontWeight: 700, color: "#f2c46d" }}>
+          The traders who pass the audit are on the other side from the rest.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function splitUnavailable(message: string) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", marginTop: 80 }}>
+      <div style={{ display: "flex", fontSize: 56, fontWeight: 700 }}>Position map</div>
+      <div style={{ display: "flex", fontSize: 32, color: C.muted, marginTop: 20 }}>{message}</div>
+      <div style={{ display: "flex", fontSize: 32, marginTop: 40 }}>Open the link to see where the top traders sit now.</div>
+    </div>
+  );
+}
+
+/** Renders the split card for one asset on the 30D map. Never throws: a failed read becomes a plain "open the link" card. */
+export async function renderSplitCard(key: string): Promise<ImageResponse> {
+  const sample = dataMode() === "sample";
+  let body: React.ReactNode;
+  let cacheable = false;
+  try {
+    const { data } = await getPositionMap("30D");
+    const asset = findAsset(data.assets, key);
+    if (asset) {
+      body = splitBody(asset, data.traders.length);
+      cacheable = true;
+    } else {
+      body = splitUnavailable("No top trader holds this asset open right now.");
+    }
+  } catch {
+    body = splitUnavailable("Open positions could not be loaded for this preview.");
+  }
+  return new ImageResponse(
+    <Frame sample={sample} footer={SPLIT_FOOTER}>
+      {body}
+    </Frame>,
+    {
+      ...CARD_SIZE,
+      headers: {
+        // Open positions are cached for 15 minutes, so the card is too; failures retry soon.
+        "cache-control": cacheable ? "public, max-age=300, s-maxage=900, stale-while-revalidate=3600" : "public, max-age=60, s-maxage=60",
+      },
+    },
+  );
 }
