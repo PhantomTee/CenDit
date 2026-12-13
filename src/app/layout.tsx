@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { dataMode } from "@/lib/centaur/client";
 import { Nav } from "@/components/Nav";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "Centaur Audit - Do not copy the headline. Audit the trader.",
   description: "Re-ranks public social traders by a transparent Audit Score built on Centaur data.",
 };

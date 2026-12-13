@@ -128,3 +128,17 @@ tr.moved td { animation: flash 1.4s ease-out; }
   th, td { padding: .4rem .45rem; }
   .hide-sm { display: none; }
 }
+
+/* Trader search */
+.search { margin: .8rem 0 1rem; max-width: 36rem; }
+.search label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .2rem; }
+.search input[type="text"] { width: 100%; }
+.search-results ul { list-style: none; margin: .4rem 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.search-results li + li { border-top: 1px solid var(--line); }
+.search-results a.who { padding: .5rem .7rem; color: var(--text); text-decoration: none; }
+.search-results a.who:hover, .search-results a.who:focus-visible { background: var(--panel-2); }
+
+/* Share bar on the receipt */
+.share { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .6rem 0; }
+.share .label { font-size: .78rem; color: var(--muted); margin-right: .2rem; }
+.share-preview { display: block; max-width: 30rem; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: .4rem; }

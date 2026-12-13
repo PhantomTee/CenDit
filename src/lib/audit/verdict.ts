@@ -56,6 +56,45 @@ export function reasonPhrase(code: FlagCode, input: AuditInput): string {
   }
 }
 
+const signed = (x: number | null | undefined): string => (typeof x === "number" ? `${x > 0 ? "+" : ""}${Math.round(x * 10) / 10}%` : "unavailable");
+
+/**
+ * One plain-English line for the shareable Audit Card, picked by fixed rules: the first fired
+ * reason in REASON_ORDER, worded for someone who has never seen a score breakdown.
+ */
+export function plainVerdict(result: AuditResult, input: AuditInput): string {
+  const w = input.windows[input.window];
+  const first = REASON_ORDER.find((c) => result.flags.includes(c));
+  switch (first) {
+    case "small_sample":
+      return `Only ${w.scored ?? 0} scored calls in ${input.window}. Too few to trust yet.`;
+    case "low_coverage":
+      return `Only ${typeof w.coverageRatio === "number" ? Math.round(w.coverageRatio * 100) + "%" : "a few"} of its ${input.window} calls could be scored.`;
+    case "outlier_dependence":
+      return `A few big wins carry the record. The typical ${input.window} call made ${signed(w.medianReturnPct)}.`;
+    case "one_direction": {
+      const long = (input.longSharePct ?? 0) >= (input.shortSharePct ?? 0);
+      return `${pct(Math.max(input.longSharePct ?? 0, input.shortSharePct ?? 0))} of calls are ${long ? "long" : "short"}. The record rides one market direction.`;
+    }
+    case "single_asset":
+      return `${pct(input.topAssetSharePct)} of calls are on one asset.`;
+    case "negative_median":
+      return `The typical ${input.window} call lost money (median ${signed(w.medianReturnPct)}).`;
+    case "window_contradiction":
+      return "Short-term and longer-term results point in different directions.";
+    case "evidence_weak":
+      return "Most calls lack a clear, linked source post.";
+    case "low_win_rate":
+      return `Only ${pct(w.winRatePct)} of ${input.window} calls were winners.`;
+    case "negative_sharpe":
+      return "The gains do not make up for the swings.";
+    default:
+      return result.band === "Pass"
+        ? "Clears every check: sample, coverage, consistency, concentration and evidence."
+        : "Scores low across several checks. The receipt shows each one.";
+  }
+}
+
 function joinList(items: string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;

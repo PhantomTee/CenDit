@@ -31,6 +31,19 @@ export interface SourceIdentity {
   audienceCount: number | null;
 }
 
+/* GET /v2/traders (trader directory; `search` matches name, slug, display name, handle or profile URL) */
+export interface TraderDirectoryEntry {
+  id: number;
+  name: string;
+  slug: string | null;
+  avatarUrl: string | null;
+  source: SourceIdentity | null;
+}
+export interface TraderDirectoryData {
+  results: TraderDirectoryEntry[];
+  meta: { hasMore: boolean; nextCursor: string | null; serverTime: string };
+}
+
 /* POST /v2/traders/rankings/query */
 export type RankingMetricId =
   | "position_count"

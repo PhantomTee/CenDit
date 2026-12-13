@@ -20,17 +20,20 @@ import type {
   ThesisDetailData,
   TradeEvent,
   TraderStats,
+  TraderDirectoryData,
   TraderStatsData,
   TrendingData,
 } from "@/lib/centaur/types";
 import { CentaurError } from "@/lib/centaur/errors";
 import { cached, TTL, type Cached } from "@/lib/cache";
 import { computeAudit, WINDOWS, type AuditInput, type EvidenceInput, type WindowKey } from "@/lib/audit/score";
-import { buildVerdict } from "@/lib/audit/verdict";
+import { buildVerdict, plainVerdict, reasonPhrase } from "@/lib/audit/verdict";
+import { SEARCH_RESULT_LIMIT } from "@/lib/search";
 import { thesisStrength, type ThesisStatusKey } from "@/lib/audit/thesis";
 import { safeUrl, sanitizeMessageText } from "@/lib/sanitize";
 import type {
   AssetRef,
+  AuditCardData,
   AuditedTrader,
   Freshness,
   LeaderboardData,
@@ -43,6 +46,8 @@ import type {
   ThesisDetail,
   ThesisSummary,
   TraderIdentity,
+  TraderSearchData,
+  TraderSearchResult,
 } from "./types";
 
 /* ------------------------------ Utilities ------------------------------ */
@@ -319,19 +324,26 @@ export async function getLeaderboard(window: WindowKey, platform: SourcePlatform
 
 const POSITION_PAGES = 2;
 
-export async function getReceipt(traderId: number, window: WindowKey): Promise<{ data: ReceiptData; freshness: Freshness }> {
-  const fresh = new Fresh(window);
-  const start = sampleStart();
+async function traderStatsOrThrow(traderId: number, fresh: Fresh): Promise<TraderStats> {
   const stats = fresh.add(await statsFor([traderId]));
   const s = stats.results.find((x) => x.traderId === traderId);
   if (!s) throw new CentaurError({ kind: "unknown", status: 404, code: "TRADER_NOT_FOUND", message: "Trader not found or not accessible" });
+  return s;
+}
 
-  // Per-trader events: used for position flags and, when no shared count exists, for the score.
+/**
+ * One trader's events and evidence counts. Receipt and Audit Card both use this, and both defer to the
+ * shared evidence store, so a trader gets the same score on every screen and on every shared card.
+ */
+async function traderEvidence(
+  traderId: number,
+  fresh: Fresh,
+): Promise<{ events: TradeEvent[]; eventsTruncated: boolean; evidence: EvidenceInput | null; evidenceSource: AuditedTrader["evidenceSource"] }> {
   let events: TradeEvent[] = [];
   let eventsTruncated = false;
   let eventsOk = true;
   try {
-    const ev = fresh.add(await cached(`events:${traderId}:${start}`, TTL.events, () => readEvents([traderId], TRADER_EVENT_PAGES)));
+    const ev = fresh.add(await cached(`events:${traderId}:${sampleStart()}`, TTL.events, () => readEvents([traderId], TRADER_EVENT_PAGES)));
     events = ev.events;
     eventsTruncated = ev.truncated;
   } catch (e) {
@@ -346,6 +358,14 @@ export async function getReceipt(traderId: number, window: WindowKey): Promise<{
     evidenceSource = "per_trader";
     evidenceStore.set(traderId, { input: evidence, at: Date.now(), source: "per_trader" });
   }
+  return { events, eventsTruncated, evidence, evidenceSource };
+}
+
+export async function getReceipt(traderId: number, window: WindowKey): Promise<{ data: ReceiptData; freshness: Freshness }> {
+  const fresh = new Fresh(window);
+  const start = sampleStart();
+  const s = await traderStatsOrThrow(traderId, fresh);
+  const { events, eventsTruncated, evidence, evidenceSource } = await traderEvidence(traderId, fresh);
 
   const positionsRes = fresh.add(
     await cached(`positions:${traderId}:${start}`, TTL.positions, async () => {
@@ -686,6 +706,76 @@ export async function getSignals(): Promise<{ data: SignalsData; freshness: Fres
     auditedPassers: passers,
   };
   return { data, freshness: fresh.get() };
+}
+
+/* ------------------------------ Trader search ------------------------------ */
+
+/** Centaur trader directory search (GET /v2/traders?search=). `query` must already be cleaned by normaliseSearch. */
+export async function searchTraders(query: string): Promise<{ data: TraderSearchData; freshness: Freshness }> {
+  const fresh = new Fresh(null);
+  const dir = fresh.add(
+    await cached(`directory:${query.toLowerCase()}`, TTL.assets, async () => (await centaur().get<TraderDirectoryData>("/traders", { search: query, limit: SEARCH_RESULT_LIMIT })).data),
+  );
+  const results: TraderSearchResult[] = dir.results.map((t) => ({
+    traderId: t.id,
+    name: t.source?.displayName ?? t.name,
+    handle: t.source?.handle ?? null,
+    platform: t.source?.platform ?? null,
+    avatarUrl: safeUrl(t.source?.avatarUrl ?? t.avatarUrl),
+  }));
+  return { data: { query, results, hasMore: dir.meta.hasMore }, freshness: fresh.get() };
+}
+
+/* ------------------------------ Audit Card ------------------------------ */
+
+/**
+ * Data for the shareable Audit Card. When the trader is on the current leaderboard the card reuses that row,
+ * so the card, the table and the receipt show one score. Otherwise it audits the trader the same way the receipt does.
+ */
+export async function getAuditCard(traderId: number, window: WindowKey): Promise<{ data: AuditCardData; freshness: Freshness }> {
+  const fresh = new Fresh(window);
+  let row: LeaderboardRow | undefined;
+  let rankedCount: number | null = null;
+  try {
+    const lb = await getLeaderboard(window, null);
+    row = lb.data.rows.find((r) => r.identity.traderId === traderId);
+    rankedCount = lb.data.rows.length;
+  } catch {
+    // Ranks are context only. The card still renders from the trader's own reads below.
+  }
+
+  let trader: AuditedTrader;
+  if (row) {
+    trader = row;
+  } else {
+    const s = await traderStatsOrThrow(traderId, fresh);
+    const { evidence, evidenceSource } = await traderEvidence(traderId, fresh);
+    const top = s.summary.assetFocus?.[0]?.assetId;
+    const assets = typeof top === "number" ? fresh.add(await assetsById([top])) : new Map<number, AssetRef>();
+    trader = audited(s, evidence, window, assets, evidenceSource);
+  }
+
+  const w = trader.input.windows[window];
+  return {
+    data: {
+      traderId,
+      name: trader.identity.name,
+      handle: trader.identity.handle,
+      platform: trader.identity.platform,
+      window,
+      score: trader.audit.score,
+      band: trader.audit.band,
+      plain: plainVerdict(trader.audit, trader.input),
+      reasons: trader.verdict.reasons.slice(0, 3).map((c) => reasonPhrase(c, trader.input)),
+      scored: w.scored,
+      sampled: w.sampled,
+      coverageRatio: w.coverageRatio,
+      headlineRank: row?.headlineRank ?? null,
+      auditedRank: row?.auditedRank ?? null,
+      rankedCount: row ? rankedCount : null,
+    },
+    freshness: fresh.get(),
+  };
 }
 
 /** Resolve a free-text asset reference; surfaces 422 AMBIGUOUS_IDENTIFIER as a typed error. */

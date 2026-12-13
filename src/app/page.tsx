@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import type { LeaderboardData, LeaderboardRow } from "@/lib/data/types";
 import { Avatar, BandBadge, Empty, ErrorState, FreshnessLabel, Loading, Num, Pct, Ratio, useApi, WindowToggle } from "@/components/ui";
+import { TraderSearch } from "@/components/TraderSearch";
 
 type Mode = "headline" | "audited";
 
@@ -43,6 +44,8 @@ export default function LeaderboardPage() {
         Headline rank orders traders by Centaur mean return. Audited rank orders the same traders by Audit Score, which penalises small samples, low
         coverage, outlier dependence, one-asset and one-direction records and weak evidence. <a href="/methodology">How the score works</a>.
       </p>
+
+      <TraderSearch />
 
       <div className="filters">
         <WindowToggle value={window} onChange={setWindow} />

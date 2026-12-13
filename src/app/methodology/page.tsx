@@ -158,6 +158,27 @@ Total      30.3 -> Fail. Hard caution "average > 5x median" also fired.
 Verdict names: small sample, low coverage, outlier dependence, one-direction record.`}</div>
       <p className="small">This exact case is a unit test in tests/score.test.ts.</p>
 
+      <h2 id="card">Audit Card line (our computation)</h2>
+      <p>
+        The shareable Audit Card shows the 30D score, band and one plain-English line. The line is the first downgrade reason that fired, in this
+        order, worded by a fixed template. No language model writes it.
+      </p>
+      <div className="formula">{`small sample          "Only N scored calls in 30D. Too few to trust yet."
+low coverage          "Only X% of its 30D calls could be scored."
+outlier dependence    "A few big wins carry the record. The typical 30D call made M."
+one-direction record  "X% of calls are long (or short). The record rides one market direction."
+single-asset          "X% of calls are on one asset."
+negative median       "The typical 30D call lost money (median M)."
+windows disagree      "Short-term and longer-term results point in different directions."
+weak evidence         "Most calls lack a clear, linked source post."
+low win rate          "Only X% of 30D calls were winners."
+Sharpe <= 0           "The gains do not make up for the swings."
+none fired, Pass      "Clears every check: sample, coverage, consistency, concentration and evidence."`}</div>
+      <p className="small">
+        Headline and audited ranks appear on the card only when the trader is in the current top-50 leaderboard. The worked example above reads
+        &quot;Only 8 scored calls in 30D. Too few to trust yet.&quot;, a unit test in tests/share.test.ts.
+      </p>
+
       <h2 id="thesis">Thesis Strength (our computation)</h2>
       <div className="formula">{`Strength = 100 * ( ${STRENGTH_WEIGHTS.backerQuality} * backer quality
                + ${STRENGTH_WEIGHTS.breadth} * min(1, backerCount / ${BREADTH_FULL_AT})

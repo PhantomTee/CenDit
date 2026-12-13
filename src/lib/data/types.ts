@@ -161,3 +161,40 @@ export interface SignalsData {
   trending: SignalBlock<{ asset: AssetRef | null; direction: string; traderCount: number; delta: number; openReturnPercent: number | null; currentQuoteAt: string | null; priceStatus: string }>;
   auditedPassers: { count: number; window: WindowKey; positionsRead: number; ok: boolean; message: string | null };
 }
+
+/** One trader found by the Centaur trader directory search. Identity only; the audit is on the receipt. */
+export interface TraderSearchResult {
+  traderId: number;
+  name: string;
+  handle: string | null;
+  platform: "X" | "TELEGRAM" | null;
+  avatarUrl: string | null;
+}
+
+export interface TraderSearchData {
+  query: string;
+  results: TraderSearchResult[];
+  hasMore: boolean;
+}
+
+/** Everything the shareable Audit Card shows. Every number is a Centaur field or an Audit Score computation. */
+export interface AuditCardData {
+  traderId: number;
+  name: string;
+  handle: string | null;
+  platform: "X" | "TELEGRAM" | null;
+  window: WindowKey;
+  score: number;
+  band: Band;
+  /** One plain-English line chosen by a fixed rule (see plainVerdict). */
+  plain: string;
+  /** Up to three named downgrade reasons, as on the receipt. */
+  reasons: string[];
+  scored: number | null;
+  sampled: number | null;
+  coverageRatio: number | null;
+  /** Centaur headline rank and Centaur Audit rank, only when the trader is in the current top-50 leaderboard for this window. */
+  headlineRank: number | null;
+  auditedRank: number | null;
+  rankedCount: number | null;
+}

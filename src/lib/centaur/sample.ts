@@ -221,6 +221,18 @@ const quoteAt = () => new Date(SAMPLE_NOW - 7 * 60_000).toISOString();
 const coverage = () => ({ requestedAssets: SAMPLE_ASSETS.length, availableAssets: SAMPLE_ASSETS.length - 1, insufficientHistoryAssets: 1, missingAssets: 0, failedAssets: 0 });
 
 function handleGet(path: string, q: Query): unknown {
+  if (path === "/traders") {
+    // Mirrors the directory's case-insensitive match on name, slug, display name, handle and profile URL.
+    const want = ids(q.traderIds);
+    const term = typeof q.search === "string" ? q.search.trim().toLowerCase() : "";
+    const rows = SAMPLE_PROFILES.filter((p) => {
+      if (want && !want.includes(p.id)) return false;
+      if (!term) return true;
+      const src = identityOf(p);
+      return [p.name, p.handle, src.displayName, src.handle, src.profileUrl].some((v) => typeof v === "string" && v.toLowerCase().includes(term));
+    }).map((p) => ({ id: p.id, name: p.name, slug: p.handle, avatarUrl: null, source: identityOf(p) }));
+    return page(rows, q);
+  }
   if (path === "/traders/stats") {
     const list = ids(q.traderIds) ?? [];
     const results = list.map(traderStats).filter((x): x is TraderStats => x !== null);

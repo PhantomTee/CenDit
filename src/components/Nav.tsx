@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   ["/", "Leaderboard"],
+  ["/search", "Search"],
   ["/theses", "Theses"],
   ["/signals", "Signals"],
   ["/simulator", "Paper copy"],
