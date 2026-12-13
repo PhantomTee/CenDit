@@ -95,3 +95,96 @@ export function buildPositionMap(
 
   return { traders: out, assets, links, hiddenAssets };
 }
+
+/* ------------------------------ Trader clusters ------------------------------ */
+
+export interface TraderEdge {
+  a: number;
+  b: number;
+  /** Assets both traders hold open on the same side. */
+  assets: { assetId: number; side: "long" | "short" }[];
+}
+
+export interface TraderCluster {
+  /** 1 is the largest cluster. */
+  id: number;
+  members: number[];
+  /** Assets most often shared inside the cluster, with the side they share. */
+  common: { assetId: number; side: "long" | "short"; pairs: number }[];
+}
+
+export const MIN_SHARED_ASSETS = 2;
+
+/**
+ * Links traders whose open books overlap and groups them into clusters.
+ * With no asset chosen, two traders are linked when they hold at least `minShared` of the same assets on the same side.
+ * With an asset chosen, only its holders are considered, and two holders are linked when they are on the same side of it.
+ */
+export function clusterTraders(
+  links: MapLink[],
+  traderIds: number[],
+  opts: { assetId?: number | null; minShared?: number } = {},
+): { traderIds: number[]; edges: TraderEdge[]; clusterOf: Map<number, number>; clusters: TraderCluster[] } {
+  const minShared = opts.minShared ?? MIN_SHARED_ASSETS;
+  const assetId = opts.assetId ?? null;
+  const book = new Map<number, Map<number, MapSide>>();
+  for (const l of links) {
+    const m = book.get(l.traderId) ?? new Map<number, MapSide>();
+    m.set(l.assetId, l.side);
+    book.set(l.traderId, m);
+  }
+  const ids = assetId === null ? traderIds : traderIds.filter((t) => book.get(t)?.has(assetId));
+
+  const edges: TraderEdge[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const A = book.get(ids[i]);
+      const B = book.get(ids[j]);
+      if (!A || !B) continue;
+      const shared: TraderEdge["assets"] = [];
+      for (const [asset, side] of A) {
+        if (side === "flat" || B.get(asset) !== side) continue;
+        if (assetId !== null && asset !== assetId) continue;
+        shared.push({ assetId: asset, side });
+      }
+      if (shared.length >= (assetId === null ? minShared : 1)) edges.push({ a: ids[i], b: ids[j], assets: shared });
+    }
+  }
+
+  // Connected components.
+  const parent = new Map<number, number>(ids.map((t) => [t, t]));
+  const find = (x: number): number => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(x, r);
+    return r;
+  };
+  for (const e of edges) parent.set(find(e.a), find(e.b));
+  const groups = new Map<number, number[]>();
+  for (const t of ids) {
+    const r = find(t);
+    groups.set(r, [...(groups.get(r) ?? []), t]);
+  }
+
+  const clusters: TraderCluster[] = [...groups.values()]
+    .filter((g) => g.length >= 2)
+    .sort((x, y) => y.length - x.length || x[0] - y[0])
+    .map((members, i) => {
+      const inside = new Set(members);
+      const tally = new Map<string, { assetId: number; side: "long" | "short"; pairs: number }>();
+      for (const e of edges) {
+        if (!inside.has(e.a)) continue;
+        for (const s of e.assets) {
+          const k = `${s.assetId}:${s.side}`;
+          const c = tally.get(k) ?? { ...s, pairs: 0 };
+          c.pairs++;
+          tally.set(k, c);
+        }
+      }
+      return { id: i + 1, members, common: [...tally.values()].sort((x, y) => y.pairs - x.pairs).slice(0, 3) };
+    });
+
+  const clusterOf = new Map<number, number>();
+  for (const c of clusters) for (const m of c.members) clusterOf.set(m, c.id);
+  return { traderIds: ids, edges, clusterOf, clusters };
+}

@@ -830,6 +830,7 @@ export async function getPositionMap(window: WindowKey): Promise<{ data: Positio
       headlineRank: r.headlineRank,
       auditedRank: r.auditedRank,
       scored: r.input.windows[window].scored,
+      audienceCount: r.identity.audienceCount,
       plain: plainVerdict(r.audit, r.input),
     })),
     open.rows,

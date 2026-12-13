@@ -2,145 +2,192 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum, type SimulationNodeDatum } from "d3-force";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Band } from "@/lib/audit/score";
-import type { MapAsset, MapLink, MapSide, MapTrader, PositionMapData } from "@/lib/data/types";
-import { Avatar, BandBadge, Empty, ErrorState, FreshnessLabel, Loading, Pct, useApi, WindowToggle } from "./ui";
+import type { MapAsset, MapSide, MapTrader, PositionMapData } from "@/lib/data/types";
+import { clusterTraders, MIN_SHARED_ASSETS, type TraderCluster, type TraderEdge } from "@/lib/positionMap";
+import { Avatar, BandBadge, Empty, ErrorState, FreshnessLabel, Loading, Pct, useApi } from "./ui";
 
-/* ------------------------------ Geometry ------------------------------ */
+/* ------------------------------ Model ------------------------------ */
 
 /** Landscape stage for wide screens, portrait for phones. */
-const WIDE = { W: 1000, H: 680 };
+const WIDE = { W: 1000, H: 700 };
 const TALL = { W: 600, H: 820 };
 const BAND_COLOR: Record<Band, string> = { Pass: "var(--pass)", Caution: "var(--caution)", Fail: "var(--fail)" };
-const SIDE_COLOR: Record<MapSide, string> = { long: "var(--long)", short: "var(--short)", flat: "var(--quiet)" };
+const SIDE_COLOR: Record<MapSide, string> = { long: "var(--long)", short: "var(--short)", flat: "var(--loner)" };
+const CLUSTER_HUES = 8;
+const CAMP: Record<MapSide, number> = { long: -1, short: 1, flat: 0 };
 
-type Node = SimulationNodeDatum & ({ kind: "trader"; key: string; r: number; t: MapTrader } | { kind: "asset"; key: string; r: number; a: MapAsset });
-type Edge = SimulationLinkDatum<Node> & { l: MapLink; source: Node | string; target: Node | string };
+type ColourBy = "cluster" | "band" | "side";
+type Win = "1D" | "7D" | "30D";
 
-const traderR = (t: MapTrader) => Math.min(26, 7 + 3 * Math.sqrt(t.scored ?? 0));
-const assetR = (a: MapAsset) => Math.min(42, 10 + 7 * Math.sqrt(a.holders));
-const tKey = (id: number) => `t${id}`;
-const aKey = (id: number) => `a${id}`;
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+interface Bubble {
+  t: MapTrader;
+  /** Open positions in view: all of the trader's, or only those in the chosen asset. */
+  size: number;
+  /** Percent of every open position in view. */
+  share: number;
+  /** Net side in the chosen asset; null on the all-assets view. */
+  side: MapSide | null;
+  cluster: number | null;
+  rank: number;
 }
 
-/** Band shape inside a trader bubble, so the band reads without colour too. */
-function BandGlyph({ band, r }: { band: Band; r: number }) {
-  const s = Math.max(3, r * 0.28);
-  const c = BAND_COLOR[band];
-  if (band === "Pass") return <circle r={s} style={{ fill: c }} />;
-  if (band === "Caution") return <polygon points={`0,${-s * 1.15} ${s * 1.1},${s * 0.8} ${-s * 1.1},${s * 0.8}`} style={{ fill: c }} />;
-  return <rect x={-s} y={-s} width={s * 2} height={s * 2} style={{ fill: c }} />;
+interface Model {
+  bubbles: Bubble[];
+  total: number;
+  edges: TraderEdge[];
+  clusters: TraderCluster[];
+  clusterShare: Map<number, number>;
 }
 
-/** Zoom and centre so every bubble and its label fits the stage. */
-function fitView(nodes: Node[], W: number, H: number) {
-  if (!nodes.length) return { k: 1, x: 0, y: 0 };
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const n of nodes) {
-    x0 = Math.min(x0, (n.x ?? 0) - n.r - 30);
-    x1 = Math.max(x1, (n.x ?? 0) + n.r + 30);
-    y0 = Math.min(y0, (n.y ?? 0) - n.r - 10);
-    y1 = Math.max(y1, (n.y ?? 0) + n.r + 22);
+function buildModel(data: PositionMapData, focus: number | null): Model {
+  const byId = new Map(data.traders.map((t) => [t.traderId, t]));
+  const size = new Map<number, number>();
+  const side = new Map<number, MapSide>();
+  for (const l of data.links) {
+    if (!byId.has(l.traderId) || (focus !== null && l.assetId !== focus)) continue;
+    size.set(l.traderId, (size.get(l.traderId) ?? 0) + l.long + l.short);
+    if (focus !== null) side.set(l.traderId, l.side);
   }
-  const k = Math.min(2.2, Math.max(0.4, Math.min((W - 24) / (x1 - x0), (H - 24) / (y1 - y0))));
-  return { k, x: W / 2 - k * ((x0 + x1) / 2), y: H / 2 - k * ((y0 + y1) / 2) };
+  const ids = [...size.keys()];
+  const c = clusterTraders(data.links, ids, { assetId: focus });
+  const total = ids.reduce((s, id) => s + (size.get(id) ?? 0), 0) || 1;
+  const bubbles: Bubble[] = ids
+    .map((id) => ({
+      t: byId.get(id)!,
+      size: size.get(id) ?? 0,
+      share: ((size.get(id) ?? 0) / total) * 100,
+      side: side.get(id) ?? null,
+      cluster: c.clusterOf.get(id) ?? null,
+      rank: 0,
+    }))
+    .sort((a, b) => b.size - a.size || b.t.score - a.t.score || a.t.traderId - b.t.traderId);
+  bubbles.forEach((b, i) => (b.rank = i + 1));
+  const clusterShare = new Map(c.clusters.map((k) => [k.id, (k.members.reduce((s, m) => s + (size.get(m) ?? 0), 0) / total) * 100]));
+  return { bubbles, total, edges: c.edges, clusters: c.clusters, clusterShare };
 }
+
+function colourFor(b: Bubble, by: ColourBy, grouped: boolean) {
+  if (by === "band") return BAND_COLOR[b.t.band];
+  if (by === "side") return b.side ? SIDE_COLOR[b.side] : "var(--loner)";
+  return grouped && b.cluster !== null ? `var(--k${((b.cluster - 1) % CLUSTER_HUES) + 1})` : "var(--loner)";
+}
+
+const sideWord = (s: MapSide) => (s === "flat" ? "long and short" : s);
+const fmtShare = (v: number) => (v >= 10 ? v.toFixed(0) : v.toFixed(1));
 
 /* ------------------------------ Page ------------------------------ */
 
 export function PositionMap() {
-  const [window, setWindow] = useState<"1D" | "7D" | "30D">("30D");
-  const res = useApi<PositionMapData>(`/api/map?window=${window}`);
-  const [bands, setBands] = useState<Record<Band, boolean>>({ Pass: true, Caution: true, Fail: true });
-  const [splitOnly, setSplitOnly] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-
-  useEffect(() => setSelected(null), [window]);
-
+  const [win, setWin] = useState<Win>("30D");
+  const res = useApi<PositionMapData>(`/api/map?window=${win}`);
   const data = res.state === "ok" ? res.data : null;
+  const [focus, setFocus] = useState<number | null>(null);
+  const [colourBy, setColourBy] = useState<ColourBy>("cluster");
+  const [grouped, setGrouped] = useState(true);
+  const [hidden, setHidden] = useState<Set<number>>(() => new Set());
+  const [selected, setSelected] = useState<number | null>(null);
+  const [listOpen, setListOpen] = useState(true);
 
-  // What is drawn: traders in the chosen bands that hold something open, and the assets they hold.
-  const view = useMemo(() => {
-    if (!data) return null;
-    const traders = data.traders.filter((t) => bands[t.band] && t.openAssets > 0);
-    const tIds = new Set(traders.map((t) => t.traderId));
-    let links = data.links.filter((l) => tIds.has(l.traderId));
-    let assets = data.assets.filter((a) => links.some((l) => l.assetId === a.id));
-    if (splitOnly) {
-      const keep = new Set(assets.filter((a) => a.split).map((a) => a.id));
-      links = links.filter((l) => keep.has(l.assetId));
-      assets = assets.filter((a) => keep.has(a.id));
-    }
-    const linked = new Set(links.map((l) => l.traderId));
-    return { traders: traders.filter((t) => linked.has(t.traderId)), assets, links, idle: data.traders.filter((t) => t.openAssets === 0).length };
-  }, [data, bands, splitOnly]);
+  useEffect(() => {
+    setSelected(null);
+    setHidden(new Set());
+  }, [win, focus]);
+  // An asset can drop off the map when the window changes.
+  useEffect(() => {
+    if (data && focus !== null && !data.assets.some((a) => a.id === focus)) setFocus(null);
+  }, [data, focus]);
 
-  const splits = useMemo(() => (data ? data.assets.filter((a) => a.split) : []), [data]);
-  const traderById = useMemo(() => new Map((data?.traders ?? []).map((t) => [t.traderId, t])), [data]);
-  const assetById = useMemo(() => new Map((data?.assets ?? []).map((a) => [a.id, a])), [data]);
+  const chooseFocus = useCallback((id: number | null) => {
+    setFocus(id);
+    setColourBy(id === null ? "cluster" : "side");
+  }, []);
+
+  const model = useMemo(() => (data ? buildModel(data, focus) : null), [data, focus]);
+  const asset = data && focus !== null ? data.assets.find((a) => a.id === focus) ?? null : null;
+  const toggleHidden = (id: number) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   return (
     <>
-      <div className="filters" style={{ marginTop: ".4rem" }}>
-        <WindowToggle value={window} onChange={setWindow} label="Audit window" />
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="small muted" style={{ fontSize: ".76rem", marginBottom: ".25rem", padding: 0 }}>
-            Show traders rated
-          </legend>
-          <div style={{ display: "flex", gap: ".9rem" }}>
-            {(["Pass", "Caution", "Fail"] as const).map((b) => (
-              <label key={b} className="check">
-                <input type="checkbox" checked={bands[b]} onChange={(e) => setBands((x) => ({ ...x, [b]: e.target.checked }))} />
-                <BandBadge band={b} />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label className="check">
-          <input type="checkbox" checked={splitOnly} onChange={(e) => setSplitOnly(e.target.checked)} />
-          Only assets where Pass traders disagree
-        </label>
-      </div>
-
       {res.state === "loading" && <Loading what="the top 50 traders and their open positions" />}
       {res.state === "error" && <ErrorState message={res.message} code={res.code} />}
-      {res.state === "ok" && data && view && (
+      {res.state === "ok" && data && model && (
         <>
           <FreshnessLabel
             f={res.freshness}
-            note="Bubbles are Centaur open positions now. Bands and scores are Centaur Audit computations for the chosen window."
+            note="Bubbles are Centaur open positions now. Clusters, bands and scores are Centaur Audit computations for the chosen window."
           />
-          {view.traders.length === 0 ? (
-            <Empty message={splitOnly ? "No asset has Pass traders on the other side right now. Clear that filter to see every holding." : "No trader in these bands holds an open position. Tick another band."} />
-          ) : (
-            <div className="map-shell">
-              <Stage key={`${window}-${splitOnly}-${bands.Pass}${bands.Caution}${bands.Fail}`} traders={view.traders} assets={view.assets} links={view.links} selected={selected} onSelect={setSelected} />
-              <aside className="map-side" aria-label="Details">
-                <Details
+          <div className={`bm${listOpen ? "" : " list-closed"}`}>
+            <div className="bm-stage">
+              {model.bubbles.length === 0 ? (
+                <div className="bm-empty">
+                  <Empty message={focus === null ? "No trader on this leaderboard holds an open position right now." : "No top trader holds this asset open now. Pick another asset."} />
+                </div>
+              ) : (
+                <Stage
+                  key={`${win}-${focus}-${grouped}`}
+                  model={model}
+                  grouped={grouped}
+                  colourBy={colourBy}
+                  hidden={hidden}
                   selected={selected}
-                  data={data}
-                  splits={splits}
-                  traderById={traderById}
-                  assetById={assetById}
                   onSelect={setSelected}
-                  shown={{ traders: view.traders.length, assets: view.assets.length, idle: view.idle }}
+                  hideLegend={selected !== null}
                 />
-              </aside>
+              )}
+              <FocusCard
+                data={data}
+                model={model}
+                asset={asset}
+                focus={focus}
+                onFocus={chooseFocus}
+                colourBy={colourBy}
+                onColourBy={setColourBy}
+                grouped={grouped}
+                win={win}
+                onWin={setWin}
+              />
+              <button type="button" className="bm-list-toggle" aria-expanded={listOpen} onClick={() => setListOpen((o) => !o)}>
+                <ListIcon />
+                Trader list
+              </button>
+              {selected !== null && (
+                <TraderCard
+                  data={data}
+                  model={model}
+                  id={selected}
+                  focus={focus}
+                  grouped={grouped}
+                  onFocus={chooseFocus}
+                  onClose={() => setSelected(null)}
+                />
+              )}
             </div>
-          )}
-          <AssetTable assets={data.assets} onSelect={(id) => setSelected(aKey(id))} />
+            {listOpen && (
+              <TraderList
+                model={model}
+                colourBy={colourBy}
+                grouped={grouped}
+                onGrouped={setGrouped}
+                hidden={hidden}
+                onToggle={toggleHidden}
+                selected={selected}
+                onSelect={setSelected}
+                asset={asset}
+              />
+            )}
+          </div>
+          <AssetTable assets={data.assets} onSelect={chooseFocus} />
           <p className="small muted">
             Read {data.positionsRead} open positions for the {data.traders.length} traders on the {data.window} leaderboard (GET /v2/positions/open).
             {data.truncated && " Centaur had more open positions than this map reads, so some holdings are missing."}
             {data.hiddenAssets > 0 && ` ${data.hiddenAssets} assets with the fewest holders are left off the map.`} Current returns use Centaur stored prices and
-            can be provisional.
+            can be provisional. <a href="/methodology#map">How clusters are found</a>.
           </p>
         </>
       )}
@@ -148,64 +195,200 @@ export function PositionMap() {
   );
 }
 
+/* ------------------------------ Focus card (top left) ------------------------------ */
+
+function FocusCard({
+  data,
+  model,
+  asset,
+  focus,
+  onFocus,
+  colourBy,
+  onColourBy,
+  grouped,
+  win,
+  onWin,
+}: {
+  data: PositionMapData;
+  model: Model;
+  asset: MapAsset | null;
+  focus: number | null;
+  onFocus: (id: number | null) => void;
+  colourBy: ColourBy;
+  onColourBy: (c: ColourBy) => void;
+  grouped: boolean;
+  win: Win;
+  onWin: (w: Win) => void;
+}) {
+  const top = model.clusters[0];
+  const splits = data.assets.filter((a) => a.split);
+  const modes: [ColourBy, string][] = focus === null ? [["cluster", "Cluster"], ["band", "Audit band"]] : [["side", "Side"], ["cluster", "Cluster"], ["band", "Audit band"]];
+  return (
+    <div className="bm-card">
+      <label className="sr-only" htmlFor="bm-focus">
+        Positions to map
+      </label>
+      <select id="bm-focus" className="bm-pick" value={focus ?? ""} onChange={(e) => onFocus(e.target.value === "" ? null : Number(e.target.value))}>
+        <option value="">All open positions</option>
+        {data.assets.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.symbol} ({a.holders} {a.holders === 1 ? "holder" : "holders"})
+          </option>
+        ))}
+      </select>
+
+      {asset ? (
+        <>
+          <p className="bm-sub">
+            {asset.name}. <span className="pos">{asset.longTraders} long</span>, <span className="neg">{asset.shortTraders} short</span>, mean open return{" "}
+            <Pct v={asset.meanOpenReturnPct} />.
+          </p>
+          {asset.split && (
+            <p className="bm-flag">
+              Pass traders lean {asset.passLong > asset.passShort ? "long" : "short"}. Caution and Fail traders lean {asset.restLong > asset.restShort ? "long" : "short"}.
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="bm-sub">
+          {model.bubbles.length} traders hold {model.total} open positions.
+        </p>
+      )}
+      {top && grouped && (
+        <p className="bm-sub">
+          Largest cluster: <b>{top.members.length} traders</b> with {fmtShare(model.clusterShare.get(top.id) ?? 0)}% of the positions.
+        </p>
+      )}
+      {focus === null && splits.length > 0 && (
+        <p className="bm-sub">
+          Pass traders on the other side:{" "}
+          {splits.slice(0, 4).map((a) => (
+            <button key={a.id} type="button" className="bm-chip" onClick={() => onFocus(a.id)}>
+              {a.symbol}
+            </button>
+          ))}
+        </p>
+      )}
+
+      <div className="bm-row">
+        <div className="seg" role="group" aria-label="Colour bubbles by">
+          {modes.map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={colourBy === k} onClick={() => onColourBy(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="seg" role="group" aria-label="Audit window">
+          {(["1D", "7D", "30D"] as const).map((w) => (
+            <button key={w} type="button" aria-pressed={win === w} onClick={() => onWin(w)}>
+              {w}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------ Stage ------------------------------ */
 
+type Node = SimulationNodeDatum & { id: number; r: number; b: Bubble };
+type Edge = SimulationLinkDatum<Node> & { e: TraderEdge; source: Node | number; target: Node | number };
+
+/** Zoom and centre so every bubble fits the stage, right of `left` (the floating card's edge, in stage units). */
+function fitView(nodes: Node[], W: number, H: number, left = 0) {
+  if (!nodes.length) return { k: 1, x: 0, y: 0 };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const n of nodes) {
+    x0 = Math.min(x0, (n.x ?? 0) - n.r);
+    x1 = Math.max(x1, (n.x ?? 0) + n.r);
+    y0 = Math.min(y0, (n.y ?? 0) - n.r);
+    y1 = Math.max(y1, (n.y ?? 0) + n.r);
+  }
+  const pad = 40;
+  const room = W - left;
+  const k = Math.min(1.4, Math.max(0.35, Math.min((room - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0))));
+  return { k, x: left + room / 2 - k * ((x0 + x1) / 2), y: H / 2 - k * ((y0 + y1) / 2) };
+}
+
+/** How far the floating top-left card reaches into the stage, in stage units. Zero when it sits above the map (phones). */
+function cardInset(svg: SVGSVGElement | null, W: number, H: number) {
+  const card = svg?.parentElement?.querySelector<HTMLElement>(".bm-card");
+  if (!svg || !card || getComputedStyle(card).position !== "absolute") return 0;
+  const rect = svg.getBoundingClientRect();
+  const s = Math.min(rect.width / W, rect.height / H);
+  if (!s) return 0;
+  const ox = (rect.width - W * s) / 2;
+  const inset = (card.getBoundingClientRect().right - rect.left - ox + 8) / s;
+  return Math.max(0, Math.min(W * 0.45, inset));
+}
+
+/** First name, cut to what fits inside the bubble. */
+function fitName(name: string, r: number, font: number) {
+  const max = Math.max(3, Math.floor((r * 1.55) / (font * 0.58)));
+  const first = name.split(/\s+/)[0] ?? name;
+  const pick = name.length <= max ? name : first;
+  return pick.length <= max ? pick : `${pick.slice(0, max - 1)}…`;
+}
+
 function Stage({
-  traders,
-  assets,
-  links,
+  model,
+  grouped,
+  colourBy,
+  hidden,
   selected,
   onSelect,
+  hideLegend,
 }: {
-  traders: MapTrader[];
-  assets: MapAsset[];
-  links: MapLink[];
-  selected: string | null;
-  onSelect: (k: string | null) => void;
+  model: Model;
+  grouped: boolean;
+  colourBy: ColourBy;
+  hidden: Set<number>;
+  selected: number | null;
+  onSelect: (id: number | null) => void;
+  hideLegend: boolean;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [{ W, H }] = useState(() => (matchMedia("(max-width: 760px)").matches ? TALL : WIDE));
   const simRef = useRef<Simulation<Node, Edge> | null>(null);
   const [, setFrame] = useState(0);
-  const [hover, setHover] = useState<string | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
   const homeRef = useRef({ k: 1, x: 0, y: 0 });
-  const drag = useRef<{ mode: "pan" | "node"; key?: string; sx: number; sy: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const drag = useRef<{ mode: "pan" | "node"; id?: number; sx: number; sy: number; vx: number; vy: number; moved: boolean } | null>(null);
 
-  // Build nodes and run the layout to rest before the first paint: no motion until someone drags.
-  const { nodes, edges, byKey } = useMemo(() => {
-    const nodes: Node[] = [
-      ...assets.map((a, i): Node => {
-        const ang = (i / Math.max(1, assets.length)) * Math.PI * 2;
-        return { kind: "asset", key: aKey(a.id), r: assetR(a), a, x: W / 2 + Math.cos(ang) * 120, y: H / 2 + Math.sin(ang) * 120 };
-      }),
-      ...traders.map((t, i): Node => {
-        const ang = (i / Math.max(1, traders.length)) * Math.PI * 2;
-        return { kind: "trader", key: tKey(t.traderId), r: traderR(t), t, x: W / 2 + Math.cos(ang) * W * 0.3, y: H / 2 + Math.sin(ang) * H * 0.35 };
-      }),
-    ];
-    const byKey = new Map(nodes.map((n) => [n.key, n]));
-    const edges: Edge[] = links.map((l) => ({ l, source: tKey(l.traderId), target: aKey(l.assetId) }));
-    return { nodes, edges, byKey };
-  }, [traders, assets, links, W, H]);
+  // Bubbles start on a sunflower spiral and settle into a packed cloud before the first paint.
+  const { nodes, edges, byId } = useMemo(() => {
+    const max = Math.max(1, ...model.bubbles.map((b) => b.size));
+    const nodes: Node[] = model.bubbles.map((b, i) => {
+      const ang = i * 2.399963;
+      const rad = 16 * Math.sqrt(i + 1);
+      return { id: b.t.traderId, b, r: 9 + 36 * Math.sqrt(b.size / max), x: W / 2 + Math.cos(ang) * rad, y: H / 2 + Math.sin(ang) * rad };
+    });
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const edges: Edge[] = grouped ? model.edges.filter((e) => byId.has(e.a) && byId.has(e.b)).map((e) => ({ e, source: byId.get(e.a)!, target: byId.get(e.b)! })) : [];
+    return { nodes, edges, byId };
+  }, [model, grouped, W, H]);
 
   useEffect(() => {
+    const tall = H > W;
     const sim = forceSimulation<Node, Edge>(nodes)
       .force(
         "link",
         forceLink<Node, Edge>(edges)
-          .id((n) => n.key)
-          .distance((e) => (e.source as Node).r + (e.target as Node).r + 52)
-          .strength(0.35),
+          .id((n) => n.id)
+          .distance((e) => (e.source as Node).r + (e.target as Node).r + 16)
+          .strength(0.45),
       )
-      .force("charge", forceManyBody<Node>().strength((n) => -90 - n.r * 9))
-      .force("collide", forceCollide<Node>().radius((n) => n.r + (n.kind === "trader" ? 14 : 8)).iterations(2))
-      .force("x", forceX<Node>(W / 2).strength(H > W ? 0.11 : 0.03))
-      .force("y", forceY<Node>(H / 2).strength(H > W ? 0.012 : 0.05))
+      .force("charge", forceManyBody<Node>().strength((n) => -16 - n.r * 1.8))
+      .force("collide", forceCollide<Node>().radius((n) => n.r + 3).iterations(3))
+      // On one asset, longs gather on one side and shorts on the other (top and bottom on a phone).
+      .force("x", forceX<Node>((n) => (!tall && n.b.side ? W / 2 + CAMP[n.b.side] * W * 0.14 : W / 2)).strength((n) => (!tall && n.b.side ? 0.12 : tall ? 0.09 : 0.05)))
+      .force("y", forceY<Node>((n) => (tall && n.b.side ? H / 2 + CAMP[n.b.side] * H * 0.14 : H / 2)).strength((n) => (tall && n.b.side ? 0.1 : tall ? 0.035 : 0.075)))
       .stop();
-    sim.tick(320);
+    sim.tick(420);
     simRef.current = sim;
-    const fit = fitView(nodes, W, H);
+    const fit = fitView(nodes, W, H, cardInset(svgRef.current, W, H));
     homeRef.current = fit;
     setView(fit);
     sim.on("tick", () => setFrame((f) => f + 1));
@@ -213,26 +396,23 @@ function Stage({
     return () => {
       sim.stop();
     };
-  }, [nodes, edges]);
+  }, [nodes, edges, W, H]);
 
-  // Hover or selection isolates a node and its direct neighbours.
-  const focusKey = hover ?? selected;
-  const near = useMemo(() => {
-    if (!focusKey) return null;
-    const s = new Set([focusKey]);
-    for (const e of edges) {
-      const a = (e.source as Node).key ?? e.source;
-      const b = (e.target as Node).key ?? e.target;
-      if (a === focusKey) s.add(b as string);
-      if (b === focusKey) s.add(a as string);
-    }
+  // Hover or selection lights a bubble and the rest of its cluster.
+  const focusId = hover ?? selected;
+  const lit = useMemo(() => {
+    if (focusId === null) return null;
+    const n = byId.get(focusId);
+    if (!n) return null;
+    const s = new Set([focusId]);
+    if (grouped && n.b.cluster !== null) for (const m of nodes) if (m.b.cluster === n.b.cluster) s.add(m.id);
     return s;
-  }, [focusKey, edges]);
+  }, [focusId, byId, nodes, grouped]);
 
   const toLocal = useCallback(
     (clientX: number, clientY: number) => {
       const svg = svgRef.current;
-      if (!svg) return { x: 0, y: 0 };
+      if (!svg) return { x: 0, y: 0, sx: 0, sy: 0 };
       const pt = svg.createSVGPoint();
       pt.x = clientX;
       pt.y = clientY;
@@ -242,12 +422,15 @@ function Stage({
     [view],
   );
 
-  const zoomAt = (factor: number, cx = W / 2, cy = H / 2) =>
-    setView((v) => {
-      const k = Math.min(4, Math.max(0.5, v.k * factor));
-      const f = k / v.k;
-      return { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
-    });
+  const zoomAt = useCallback(
+    (factor: number, cx = W / 2, cy = H / 2) =>
+      setView((v) => {
+        const k = Math.min(5, Math.max(0.3, v.k * factor));
+        const f = k / v.k;
+        return { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
+      }),
+    [W, H],
+  );
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -262,16 +445,16 @@ function Stage({
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [zoomAt]);
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    const target = (e.target as Element).closest("[data-key]");
-    const key = target?.getAttribute("data-key") ?? undefined;
-    const p = toLocal(e.clientX, e.clientY) as { x: number; y: number; sx: number; sy: number };
+    const id = Number((e.target as Element).closest("[data-id]")?.getAttribute("data-id") ?? NaN);
+    const p = toLocal(e.clientX, e.clientY);
     svgRef.current?.setPointerCapture(e.pointerId);
-    drag.current = { mode: key ? "node" : "pan", key, sx: p.sx, sy: p.sy, vx: view.x, vy: view.y, moved: false };
-    if (key) {
-      const n = byKey.get(key);
+    const onNode = Number.isFinite(id);
+    drag.current = { mode: onNode ? "node" : "pan", id: onNode ? id : undefined, sx: p.sx, sy: p.sy, vx: view.x, vy: view.y, moved: false };
+    if (onNode) {
+      const n = byId.get(id);
       if (n) {
         n.fx = n.x;
         n.fy = n.y;
@@ -282,14 +465,15 @@ function Stage({
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     if (!d) return;
-    const p = toLocal(e.clientX, e.clientY) as { x: number; y: number; sx: number; sy: number };
+    const p = toLocal(e.clientX, e.clientY);
     if (Math.abs(p.sx - d.sx) + Math.abs(p.sy - d.sy) > 3) d.moved = true;
     if (!d.moved) return;
     svgRef.current?.classList.add("dragging");
+    setHover(null);
     if (d.mode === "pan") {
       setView((v) => ({ ...v, x: d.vx + (p.sx - d.sx), y: d.vy + (p.sy - d.sy) }));
-    } else if (d.key) {
-      const n = byKey.get(d.key);
+    } else if (d.id !== undefined) {
+      const n = byId.get(d.id);
       if (n) {
         n.fx = p.x;
         n.fy = p.y;
@@ -303,132 +487,106 @@ function Stage({
     drag.current = null;
     svgRef.current?.classList.remove("dragging");
     if (!d) return;
-    if (d.mode === "node" && d.key) {
-      const n = byKey.get(d.key);
+    if (d.mode === "node" && d.id !== undefined) {
+      const n = byId.get(d.id);
       if (n) {
         n.fx = null;
         n.fy = null;
       }
       simRef.current?.alphaTarget(0);
-      if (!d.moved) onSelect(selected === d.key ? null : d.key);
+      if (!d.moved) onSelect(selected === d.id ? null : d.id);
     } else if (!d.moved) {
       onSelect(null);
     }
   };
 
-  const traderNodes = nodes.filter((n): n is Extract<Node, { kind: "trader" }> => n.kind === "trader");
-  const assetNodes = nodes.filter((n): n is Extract<Node, { kind: "asset" }> => n.kind === "asset");
-  const dim = (k: string) => (near && !near.has(k) ? "dim" : undefined);
+  const shown = nodes.filter((n) => !hidden.has(n.id));
+  const shownEdges = edges.filter((e) => !hidden.has((e.source as Node).id) && !hidden.has((e.target as Node).id));
+
+  // Tooltip above the hovered bubble, in stage pixels.
+  const tipNode = hover !== null && !hidden.has(hover) ? byId.get(hover) : undefined;
+  let tipPos: { left: number; top: number } | null = null;
+  if (tipNode && svgRef.current) {
+    const rect = svgRef.current.getBoundingClientRect();
+    const s = Math.min(rect.width / W, rect.height / H);
+    const ox = (rect.width - W * s) / 2;
+    const oy = (rect.height - H * s) / 2;
+    const left = ox + (view.x + (tipNode.x ?? 0) * view.k) * s;
+    const stage = svgRef.current.parentElement?.getBoundingClientRect() ?? rect;
+    tipPos = {
+      left: rect.left - stage.left + Math.min(rect.width - 110, Math.max(110, left)),
+      top: rect.top - stage.top + Math.max(8, oy + (view.y + ((tipNode.y ?? 0) - tipNode.r) * view.k) * s),
+    };
+  }
 
   return (
-    <div className="map-stage">
+    <>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMid meet"
-        role="group"
-        aria-label={`Position map: ${traderNodes.length} traders and ${assetNodes.length} assets. Use Tab to move between bubbles and Enter to open details.`}
+        role="img"
+        aria-label={`Bubble map of ${shown.length} traders sized by open positions, with ${model.clusters.length} clusters. The trader list beside it holds the same data.`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onPointerLeave={() => setHover(null)}
       >
+        <defs>
+          <radialGradient id="bm-shine" cx="34%" cy="28%" r="75%">
+            <stop offset="0%" stopColor="#fff" stopOpacity="0.28" />
+            <stop offset="55%" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
+        </defs>
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           <g>
-            {edges.map((e) => {
+            {shownEdges.map((e) => {
               const s = e.source as Node;
               const t = e.target as Node;
-              const k = `${s.key}-${t.key}`;
-              const on = near && near.has(s.key) && near.has(t.key) && (s.key === focusKey || t.key === focusKey);
-              const n = e.l.long + e.l.short;
+              const on = lit?.has(s.id) && lit?.has(t.id);
               return (
                 <line
-                  key={k}
+                  key={`${s.id}-${t.id}`}
                   x1={s.x}
                   y1={s.y}
                   x2={t.x}
                   y2={t.y}
-                  style={{ stroke: SIDE_COLOR[e.l.side] }}
-                  strokeWidth={(1 + Math.log2(n)) * (on ? 1.8 : 1)}
-                  strokeOpacity={near ? (on ? 0.9 : 0.05) : 0.32}
+                  style={{ stroke: colourFor(s.b, colourBy === "cluster" ? "cluster" : colourBy, grouped) }}
+                  strokeWidth={(on ? 2 : 1.2) / Math.sqrt(view.k)}
+                  strokeOpacity={lit ? (on ? 0.95 : 0.06) : 0.5}
                 />
               );
             })}
           </g>
-
-          {assetNodes.map((n) => {
-            const a = n.a;
-            const total = Math.max(1, a.longTraders + a.shortTraders);
-            const c = 2 * Math.PI * n.r;
-            const longLen = (a.longTraders / total) * c;
+          {shown.map((n) => {
+            const b = n.b;
+            const c = colourFor(b, colourBy, grouped);
+            const sel = selected === n.id;
+            const font = Math.min(14, Math.max(9, n.r * 0.34));
             return (
               <g
-                key={n.key}
-                data-key={n.key}
-                className={`node ${dim(n.key) ?? ""}`}
+                key={n.id}
+                data-id={n.id}
+                className={`bm-node${lit && !lit.has(n.id) ? " dim" : ""}`}
                 transform={`translate(${n.x},${n.y})`}
-                tabIndex={0}
-                role="button"
-                aria-pressed={selected === n.key}
-                aria-label={`${a.symbol}: ${a.holders} traders hold it, ${a.longTraders} long, ${a.shortTraders} short${a.split ? ". Pass traders lean the other way" : ""}`}
-                onMouseEnter={() => setHover(n.key)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(n.key)}
-                onBlur={() => setHover(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect(selected === n.key ? null : n.key);
-                  }
-                }}
+                onPointerEnter={(e) => e.pointerType === "mouse" && !drag.current && setHover(n.id)}
+                onPointerLeave={() => setHover((h) => (h === n.id ? null : h))}
               >
-                {a.split && <circle r={n.r + 7} fill="none" style={{ stroke: "var(--caution)" }} strokeWidth={1.5} strokeDasharray="3 4" />}
-                <circle className="ring" r={n.r} style={{ fill: "var(--slab)", stroke: selected === n.key ? "var(--text)" : "var(--rule-strong)" }} strokeWidth={selected === n.key ? 2.5 : 1} />
-                <circle r={n.r - 2} fill="none" style={{ stroke: SIDE_COLOR.short }} strokeWidth={4} transform="rotate(-90)" strokeDasharray={`${c} 0`} opacity={a.shortTraders ? 0.95 : 0} />
-                <circle r={n.r - 2} fill="none" style={{ stroke: SIDE_COLOR.long }} strokeWidth={4} transform="rotate(-90)" strokeDasharray={`${longLen * ((n.r - 2) / n.r)} ${c}`} />
-                <text className="label asset" textAnchor="middle" dy="0.35em" style={{ fontSize: Math.max(9, Math.min(13, n.r * 0.5)) }}>
-                  {a.symbol}
-                </text>
-              </g>
-            );
-          })}
-
-          {traderNodes.map((n) => {
-            const t = n.t;
-            const showName = n.r >= 15 || focusKey === n.key || (near?.has(n.key) ?? false);
-            return (
-              <g
-                key={n.key}
-                data-key={n.key}
-                className={`node ${dim(n.key) ?? ""}`}
-                transform={`translate(${n.x},${n.y})`}
-                tabIndex={0}
-                role="button"
-                aria-pressed={selected === n.key}
-                aria-label={`${t.name}: ${t.band}, Audit Score ${t.score.toFixed(1)}, holds ${t.openAssets} assets open`}
-                onMouseEnter={() => setHover(n.key)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(n.key)}
-                onBlur={() => setHover(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect(selected === n.key ? null : n.key);
-                  }
-                }}
-              >
-                <circle
-                  className="ring"
-                  r={n.r}
-                  style={{ fill: BAND_COLOR[t.band], stroke: BAND_COLOR[t.band] }}
-                  fillOpacity={0.16}
-                  strokeWidth={selected === n.key ? 3.5 : 1.75}
-                  strokeDasharray={t.band === "Caution" ? "4 3" : undefined}
-                />
-                <BandGlyph band={t.band} r={n.r} />
-                {showName && (
-                  <text className="label" textAnchor="middle" y={n.r + 13}>
-                    {t.name.length > 18 ? `${t.name.slice(0, 17)}…` : t.name}
+                {sel && <circle r={n.r + 5} fill="none" style={{ stroke: "var(--text)" }} strokeWidth={2} />}
+                <circle r={n.r} style={{ fill: c, stroke: c }} fillOpacity={0.26} strokeOpacity={0.95} strokeWidth={1.6} />
+                <circle r={n.r} fill="url(#bm-shine)" />
+                {colourBy !== "band" && (
+                  <circle cx={n.r * 0.72} cy={-n.r * 0.72} r={Math.max(3, n.r * 0.13)} style={{ fill: BAND_COLOR[b.t.band], stroke: "var(--well)" }} strokeWidth={1.5} />
+                )}
+                {n.r >= 19 && (
+                  <text className="bm-label" textAnchor="middle" dy={n.r >= 27 ? "-0.2em" : "0.35em"} style={{ fontSize: font }}>
+                    {fitName(b.t.name, n.r, font)}
+                  </text>
+                )}
+                {n.r >= 27 && (
+                  <text className="bm-share" textAnchor="middle" dy="1.15em" style={{ fontSize: font * 0.82 }}>
+                    {fmtShare(b.share)}%
                   </text>
                 )}
               </g>
@@ -437,7 +595,21 @@ function Stage({
         </g>
       </svg>
 
-      <div className="map-zoom" aria-label="Zoom">
+      {tipNode && tipPos && (
+        <div className="bm-tip" style={tipPos} aria-hidden="true">
+          <b>{tipNode.b.t.name}</b>
+          <span>
+            {tipNode.b.size} open {tipNode.b.size === 1 ? "position" : "positions"}
+            {tipNode.b.side ? `, ${sideWord(tipNode.b.side)}` : ""}. {fmtShare(tipNode.b.share)}% of the map.
+          </span>
+          <span>
+            <i style={{ background: BAND_COLOR[tipNode.b.t.band] }} /> {tipNode.b.t.band}, Audit Score {tipNode.b.t.score.toFixed(1)}
+          </span>
+          <span className="muted">{grouped && tipNode.b.cluster !== null ? `Cluster ${tipNode.b.cluster}` : "Not in a cluster"}</span>
+        </div>
+      )}
+
+      <div className="bm-zoom" aria-label="Zoom">
         <button type="button" onClick={() => zoomAt(1.25)} aria-label="Zoom in">
           +
         </button>
@@ -448,181 +620,180 @@ function Stage({
           ⟲
         </button>
       </div>
-      <div className="map-legend" aria-hidden="true">
-        <span>
-          <i style={{ border: "2px solid var(--pass)" }} /> Trader, sized by scored calls
-        </span>
-        <span>
-          <i style={{ border: "3px solid var(--long)", borderRightColor: "var(--short)" }} /> Asset, ring split long and short
-        </span>
-        <span>
-          <i className="line" style={{ background: "var(--long)" }} /> long <i className="line" style={{ background: "var(--short)" }} /> short
-        </span>
-        <span>
-          <i style={{ border: "1.5px dashed var(--caution)" }} /> Pass traders disagree
-        </span>
-      </div>
-    </div>
-  );
-}
 
-/* ------------------------------ Side panel ------------------------------ */
-
-function SplitRow({ label, long, short }: { label: string; long: number; short: number }) {
-  const total = long + short;
-  return (
-    <div className="split-row">
-      <span className="muted">{label}</span>
-      <span className="split-bar" aria-hidden="true">
-        {total > 0 && (
-          <>
-            <b className="l" style={{ width: `${(long / total) * 100}%` }} />
-            <b className="s" style={{ width: `${(short / total) * 100}%` }} />
-          </>
-        )}
-      </span>
-      <span className="mono small">
-        <span className="pos">{long}L</span> <span className="neg">{short}S</span>
-      </span>
-    </div>
-  );
-}
-
-function Details({
-  selected,
-  data,
-  splits,
-  traderById,
-  assetById,
-  onSelect,
-  shown,
-}: {
-  selected: string | null;
-  data: PositionMapData;
-  splits: MapAsset[];
-  traderById: Map<number, MapTrader>;
-  assetById: Map<number, MapAsset>;
-  onSelect: (k: string | null) => void;
-  shown: { traders: number; assets: number; idle: number };
-}) {
-  if (selected?.startsWith("t")) {
-    const t = traderById.get(Number(selected.slice(1)));
-    if (t) {
-      const mine = data.links.filter((l) => l.traderId === t.traderId).sort((a, b) => b.long + b.short - (a.long + a.short));
-      return (
-        <div className="panel">
-          <div className="who" style={{ marginBottom: ".5rem" }}>
-            <Avatar name={t.name} url={t.avatarUrl} />
-            <div>
-              <h2 style={{ margin: 0 }}>{t.name}</h2>
-              {t.handle && <span className="handle">@{t.handle}</span>}
-            </div>
-          </div>
-          <p style={{ display: "flex", gap: ".6rem", alignItems: "center", margin: ".2rem 0 .5rem" }}>
-            <span className="score" style={{ fontSize: "1.6rem", color: BAND_COLOR[t.band] }}>
-              {t.score.toFixed(1)}
+      {!hideLegend && (
+        <div className="bm-legend" aria-hidden="true">
+          <span>Bubble size: open positions</span>
+          {colourBy === "cluster" && grouped && <span>Same colour and a line: same assets, same side</span>}
+          {colourBy === "band" && (
+            <span>
+              <i style={{ background: "var(--pass)" }} /> Pass <i style={{ background: "var(--caution)" }} /> Caution <i style={{ background: "var(--fail)" }} /> Fail
             </span>
-            <BandBadge band={t.band} />
-            <span className="small muted mono">
-              H#{t.headlineRank} A#{t.auditedRank}
-            </span>
-          </p>
-          <p className="small">{t.plain}</p>
-          <h3>Holding now</h3>
-          <ul className="holders">
-            {mine.map((l) => {
-              const a = assetById.get(l.assetId);
-              return (
-                <li key={l.assetId}>
-                  <button type="button" className="btn" style={{ minHeight: "1.8rem", padding: ".1rem .5rem" }} onClick={() => onSelect(aKey(l.assetId))}>
-                    <span className="mono">{a?.symbol ?? `#${l.assetId}`}</span>
-                  </button>
-                  <span className={`side-${l.side} grow`}>
-                    {l.side === "flat" ? "long and short" : l.side} {l.long + l.short > 1 ? `x${l.long + l.short}` : ""}
-                  </span>
-                  <span className="small">
-                    <Pct v={l.meanOpenReturnPct} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p style={{ marginTop: ".8rem" }}>
-            <a className="btn primary" href={`/trader/${t.traderId}?window=${data.window}`}>
-              Open audit receipt
-            </a>
-          </p>
-        </div>
-      );
-    }
-  }
-
-  if (selected?.startsWith("a")) {
-    const a = assetById.get(Number(selected.slice(1)));
-    if (a) {
-      const holders = data.links
-        .filter((l) => l.assetId === a.id)
-        .map((l) => ({ l, t: traderById.get(l.traderId)! }))
-        .filter((x) => x.t)
-        .sort((x, y) => y.t.score - x.t.score);
-      return (
-        <div className="panel">
-          <h2 style={{ marginBottom: ".1rem" }}>
-            <span className="mono">{a.symbol}</span> <span className="muted small" style={{ fontWeight: 400 }}>{a.name}</span>
-          </h2>
-          <p className="small muted">
-            {a.holders} of the top {data.traders.length} traders hold it open. Mean open return <Pct v={a.meanOpenReturnPct} />.
-          </p>
-          <SplitRow label="Pass" long={a.passLong} short={a.passShort} />
-          <SplitRow label="Others" long={a.restLong} short={a.restShort} />
-          {a.split && (
-            <p className="small" style={{ color: "var(--caution)" }}>
-              Pass traders lean {a.passLong > a.passShort ? "long" : "short"} while Caution and Fail traders lean {a.restLong > a.restShort ? "long" : "short"}.
-            </p>
           )}
-          <h3>Holders, best audited first</h3>
-          <ul className="holders">
-            {holders.map(({ l, t }) => (
-              <li key={t.traderId}>
-                <BandBadge band={t.band} />
-                <a className="grow" href={`/trader/${t.traderId}?window=${data.window}`} style={{ color: "var(--text)" }}>
-                  {t.name}
-                </a>
-                <span className={`side-${l.side}`}>{l.side}</span>
-              </li>
-            ))}
-          </ul>
+          {colourBy === "side" && (
+            <span>
+              <i style={{ background: "var(--long)" }} /> Long <i style={{ background: "var(--short)" }} /> Short
+            </span>
+          )}
+          {colourBy !== "band" && <span>Corner dot: audit band</span>}
         </div>
-      );
-    }
-  }
-
-  return (
-    <div className="panel">
-      <h2>Where the audited money sits</h2>
-      <p className="small muted">
-        {shown.traders} traders and {shown.assets} assets on the map.
-        {shown.idle > 0 && ` ${shown.idle} leaderboard traders hold nothing open right now.`} Click a bubble to see its holdings, drag to rearrange, scroll to zoom.
-      </p>
-      <h3>Pass traders on the other side</h3>
-      {splits.length === 0 ? (
-        <p className="small muted">No asset right now. Pass traders and the rest lean the same way wherever both hold.</p>
-      ) : (
-        <ul className="holders">
-          {splits.slice(0, 8).map((a) => (
-            <li key={a.id}>
-              <button type="button" className="btn" style={{ minHeight: "1.8rem", padding: ".1rem .5rem" }} onClick={() => onSelect(aKey(a.id))}>
-                <span className="mono">{a.symbol}</span>
-              </button>
-              <span className="grow small">
-                Pass <span className={a.passLong > a.passShort ? "pos" : "neg"}>{a.passLong > a.passShort ? "long" : "short"}</span>, others{" "}
-                <span className={a.restLong > a.restShort ? "pos" : "neg"}>{a.restLong > a.restShort ? "long" : "short"}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
       )}
-    </div>
+    </>
+  );
+}
+
+/* ------------------------------ Trader list (right) ------------------------------ */
+
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+    </svg>
+  );
+}
+
+function TraderList({
+  model,
+  colourBy,
+  grouped,
+  onGrouped,
+  hidden,
+  onToggle,
+  selected,
+  onSelect,
+  asset,
+}: {
+  model: Model;
+  colourBy: ColourBy;
+  grouped: boolean;
+  onGrouped: (g: boolean) => void;
+  hidden: Set<number>;
+  onToggle: (id: number) => void;
+  selected: number | null;
+  onSelect: (id: number | null) => void;
+  asset: MapAsset | null;
+}) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const rows = q ? model.bubbles.filter((b) => b.t.name.toLowerCase().includes(q) || (b.t.handle ?? "").toLowerCase().includes(q)) : model.bubbles;
+  return (
+    <aside className="bm-list" aria-label="Trader list">
+      <div className="bm-list-head">
+        <h2>Trader list</h2>
+        <button type="button" className="bm-group" aria-pressed={!grouped} onClick={() => onGrouped(!grouped)}>
+          {grouped ? "Ungroup clusters" : "Group clusters"}
+        </button>
+      </div>
+      <input type="search" className="bm-search" placeholder="Search traders" aria-label="Search the trader list" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <p className="bm-list-note">
+        Share of {asset ? `the ${asset.symbol} positions` : "all open positions"} held by these traders.
+      </p>
+      <ol className="bm-rows">
+        {rows.map((b) => {
+          const id = b.t.traderId;
+          const off = hidden.has(id);
+          return (
+            <li key={id} className={`${off ? "off" : ""}${selected === id ? " on" : ""}`}>
+              <button type="button" className="eye" aria-pressed={!off} aria-label={`${off ? "Show" : "Hide"} ${b.t.name} on the map`} onClick={() => onToggle(id)}>
+                <EyeIcon off={off} />
+              </button>
+              <span className="rk">#{b.rank}</span>
+              <button type="button" className="who" aria-pressed={selected === id} onClick={() => onSelect(selected === id ? null : id)}>
+                <i className="sw" style={{ background: colourFor(b, colourBy, grouped) }} aria-hidden="true" />
+                <span className="nm">{b.t.name}</span>
+                {b.side && <span className={`side-${b.side} sd`}>{b.side === "flat" ? "both" : b.side}</span>}
+              </button>
+              <span className="pct">{fmtShare(b.share)}%</span>
+            </li>
+          );
+        })}
+        {rows.length === 0 && <li className="none">No trader matches “{query}”.</li>}
+      </ol>
+    </aside>
+  );
+}
+
+/* ------------------------------ Selected trader card ------------------------------ */
+
+function TraderCard({
+  data,
+  model,
+  id,
+  focus,
+  grouped,
+  onFocus,
+  onClose,
+}: {
+  data: PositionMapData;
+  model: Model;
+  id: number;
+  focus: number | null;
+  grouped: boolean;
+  onFocus: (id: number | null) => void;
+  onClose: () => void;
+}) {
+  const b = model.bubbles.find((x) => x.t.traderId === id);
+  if (!b) return null;
+  const t = b.t;
+  const assets = new Map(data.assets.map((a) => [a.id, a]));
+  const holdings = data.links.filter((l) => l.traderId === id).sort((x, y) => y.long + y.short - (x.long + x.short));
+  const cluster = grouped && b.cluster !== null ? model.clusters.find((k) => k.id === b.cluster) : undefined;
+  return (
+    <section className="bm-trader" aria-label={`${t.name} details`}>
+      <button type="button" className="x" aria-label="Close trader details" onClick={onClose}>
+        ×
+      </button>
+      <div className="who">
+        <Avatar name={t.name} url={t.avatarUrl} />
+        <div>
+          <b>{t.name}</b>
+          {t.handle && <span className="handle">@{t.handle}</span>}
+        </div>
+      </div>
+      <p className="bm-score">
+        <span className="score" style={{ color: BAND_COLOR[t.band] }}>
+          {t.score.toFixed(1)}
+        </span>
+        <BandBadge band={t.band} />
+        <span className="small muted mono">
+          H#{t.headlineRank} A#{t.auditedRank}
+        </span>
+      </p>
+      {cluster ? (
+        <p className="small">
+          Cluster {cluster.id}: {cluster.members.length} traders with {fmtShare(model.clusterShare.get(cluster.id) ?? 0)}% of the positions. Most shared in the cluster:{" "}
+          {cluster.common
+            .map((c) => `${c.side} ${assets.get(c.assetId)?.symbol ?? `#${c.assetId}`}`)
+            .join(", ")}
+          .
+        </p>
+      ) : (
+        <p className="small muted">
+          Not in a cluster: no other top trader holds {focus === null ? `${MIN_SHARED_ASSETS} of the same assets` : "this asset"} on the same side.
+        </p>
+      )}
+      <div className="bm-holds" aria-label="Holding now">
+        {holdings.map((l) => (
+          <button key={l.assetId} type="button" className={`bm-hold${focus === l.assetId ? " on" : ""}`} onClick={() => onFocus(focus === l.assetId ? null : l.assetId)}>
+            <span className="mono">{assets.get(l.assetId)?.symbol ?? `#${l.assetId}`}</span>
+            <span className={`side-${l.side}`}>{sideWord(l.side)}</span>
+          </button>
+        ))}
+      </div>
+      <a className="btn primary" href={`/trader/${t.traderId}?window=${data.window}`}>
+        Open audit receipt
+      </a>
+    </section>
   );
 }
 
@@ -633,7 +804,7 @@ function AssetTable({ assets, onSelect }: { assets: MapAsset[]; onSelect: (id: n
   return (
     <details style={{ marginTop: "1rem" }}>
       <summary className="small" style={{ cursor: "pointer" }}>
-        Show the map as a table ({assets.length} assets)
+        Show every asset as a table ({assets.length} assets)
       </summary>
       <div className="table-wrap" style={{ marginTop: ".5rem" }}>
         <table>

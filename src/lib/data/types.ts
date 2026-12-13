@@ -215,6 +215,8 @@ export interface MapTrader {
   headlineRank: number;
   auditedRank: number;
   scored: number | null;
+  /** Centaur audience (followers) for the trader's source account, when known. */
+  audienceCount: number | null;
   plain: string;
   /** Distinct assets this trader holds open now. */
   openAssets: number;

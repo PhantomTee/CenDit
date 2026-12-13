@@ -13,6 +13,7 @@ import {
 } from "@/lib/audit/score";
 import { BREADTH_FULL_AT, IMPORTANCE_FULL_AT, STATUS_FACTOR, STRENGTH_WEIGHTS } from "@/lib/audit/thesis";
 import { dataMode } from "@/lib/centaur/client";
+import { MIN_SHARED_ASSETS } from "@/lib/positionMap";
 
 export default function MethodologyPage() {
   return (
@@ -179,15 +180,21 @@ none fired, Pass      "Clears every check: sample, coverage, consistency, concen
         &quot;Only 8 scored calls in 30D. Too few to trust yet.&quot;, a unit test in tests/share.test.ts.
       </p>
 
-      <h2 id="map">Position map flag (our computation)</h2>
+      <h2 id="map">Position map clusters and flag (our computation)</h2>
       <div className="formula">{`side of a trader on an asset = long if their open longs outnumber their open shorts there,
                                 short if the shorts outnumber the longs, otherwise flat
 Pass lean  = sign(Pass traders long  - Pass traders short)
 Rest lean  = sign(Caution and Fail traders long - Caution and Fail traders short)
-flagged    = Pass lean and Rest lean are both non-zero and point opposite ways`}</div>
+flagged    = Pass lean and Rest lean are both non-zero and point opposite ways
+
+bubble size, all assets = the trader's open positions on the map
+bubble size, one asset  = the trader's open positions in that asset
+linked, all assets      = two traders hold at least ${MIN_SHARED_ASSETS} of the same assets on the same side
+linked, one asset       = two holders are on the same side of it
+cluster                 = traders joined by a chain of links, two or more`}</div>
       <p className="small">
-        Positions come from GET /v2/positions/open for the traders on the current leaderboard. A flag says only that the two groups disagree now. It
-        is not a signal to trade.
+        Positions come from GET /v2/positions/open for the traders on the current leaderboard. A cluster shows traders whose open books look alike
+        now. It does not show that they know each other, copy each other or share money, and neither a cluster nor a flag is a signal to trade.
       </p>
 
       <h2 id="thesis">Thesis Strength (our computation)</h2>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPositionMap, type MapTraderIn } from "@/lib/positionMap";
+import { buildPositionMap, clusterTraders, type MapTraderIn } from "@/lib/positionMap";
+import type { MapLink } from "@/lib/data/types";
 
 vi.mock("server-only", () => ({}));
 
@@ -14,6 +15,7 @@ const trader = (traderId: number, band: "Pass" | "Caution" | "Fail"): MapTraderI
   headlineRank: traderId,
   auditedRank: traderId,
   scored: 10,
+  audienceCount: 1000,
   plain: "",
 });
 const pos = (traderId: number, assetId: number, direction: "long" | "short", r: number | null = null) => ({ traderId, assetId, direction, currentReturnPercentage: r });
@@ -55,6 +57,41 @@ describe("position map", () => {
     expect(m.hiddenAssets).toBe(1);
     expect(m.links.map((l) => l.assetId).sort()).toEqual([7, 8]);
     expect(m.links.every((l) => l.traderId === 1)).toBe(true);
+  });
+});
+
+const L = (traderId: number, assetId: number, side: "long" | "short" | "flat"): MapLink => ({ traderId, assetId, side, long: side === "long" ? 1 : 0, short: side === "short" ? 1 : 0, meanOpenReturnPct: null });
+
+describe("trader clusters", () => {
+  const links = [
+    L(1, 10, "long"), L(1, 20, "short"), L(1, 30, "long"),
+    L(2, 10, "long"), L(2, 20, "short"),
+    L(3, 20, "short"), L(3, 30, "long"),
+    L(4, 10, "short"), L(4, 20, "long"),
+    L(5, 10, "long"),
+  ];
+
+  it("links traders that share at least two assets on the same side and groups them", () => {
+    const c = clusterTraders(links, [1, 2, 3, 4, 5]);
+    expect(c.edges.map((e) => [e.a, e.b])).toEqual([[1, 2], [1, 3]]);
+    expect(c.clusters).toHaveLength(1);
+    expect(c.clusters[0]).toMatchObject({ id: 1, members: [1, 2, 3] });
+    expect(c.clusters[0].common[0]).toEqual({ assetId: 20, side: "short", pairs: 2 });
+    expect(c.clusterOf.get(4)).toBeUndefined();
+    expect(c.clusterOf.get(5)).toBeUndefined();
+  });
+
+  it("splits one asset's holders into their long and short camps", () => {
+    const c = clusterTraders(links, [1, 2, 3, 4, 5], { assetId: 10 });
+    expect(c.traderIds).toEqual([1, 2, 4, 5]);
+    expect(c.clusters.map((k) => k.members)).toEqual([[1, 2, 5]]);
+    expect(c.clusters[0].common[0]).toMatchObject({ assetId: 10, side: "long" });
+    expect(c.clusterOf.get(4)).toBeUndefined();
+  });
+
+  it("never links on a flat side", () => {
+    const c = clusterTraders([L(1, 10, "flat"), L(2, 10, "flat"), L(1, 20, "long"), L(2, 20, "long")], [1, 2]);
+    expect(c.edges).toEqual([]);
   });
 });
 
