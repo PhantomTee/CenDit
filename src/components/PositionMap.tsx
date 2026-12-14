@@ -834,7 +834,7 @@ function TraderCard({
         </span>
         <BandBadge band={t.band} />
         <span className="small muted mono">
-          H#{t.headlineRank} A#{t.auditedRank}
+          #{t.headlineRank} by return, #{t.auditedRank} by trust
         </span>
       </p>
       {cluster ? (

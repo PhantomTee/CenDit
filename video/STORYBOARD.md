@@ -25,7 +25,7 @@ Taken from the product, so the film looks like CenDit and nothing else.
 | Signal | `#5b9bff` | The brand bar, the cursor, focus |
 
 - Type: Geist for words, JetBrains Mono with tabular figures for every number. Numbers never jiggle while they count.
-- One signature move: **the drop**. A row on a ranked list detaches and falls along a slope to its audited rank. It opens the film,
+- One signature move: **the drop**. A row on a ranked list detaches and falls along a slope to its rank by trust. It opens the film,
   it is the transition into the dashboard, and it closes the film. Everything else stays calm around it.
 - Camera: footage sits on a slab with a 1 px rule, tilted in 3D (about 14 degrees on X), and settles flat as it is read. Moves ease out
   (cubic 0.16, 1, 0.3, 1), never linear. Nothing bounces except the map's bubbles, which use real spring physics.
@@ -39,7 +39,7 @@ Times are at 60 fps. Copy in quotes is the on-screen text, built from live data 
 | # | Time | Picture | Motion | Type |
 |---|---|---|---|---|
 | 1 | 0:00 to 0:05 | Black. A leaderboard of the top 10 by return assembles row by row in mono type: rank, name, return | Rows type in on ticks, 80 ms apart. Returns count up | "The leaderboard says copy {headline #1}." |
-| 2 | 0:05 to 0:10 | The biggest faller's row lifts out of the list | **The drop**: the row slides down a slope line to its audited rank, the line drawing in red behind it. The rest of the list dims | "The audit says {#3 to #33}." |
+| 2 | 0:05 to 0:10 | The biggest faller's row lifts out of the list | **The drop**: the row slides down a slope line to its rank by trust, the line drawing in red behind it. The rest of the list dims | "The audit says {#3 to #33}." |
 | 3 | 0:10 to 0:14 | The slope line straightens into the brand's two bars | Line morphs into the mark, title wipes on | "CenDit. Centaur Audit." then "Do not copy the headline. Audit the trader." |
 | 4 | 0:14 to 0:22 | Three reasons a record misleads, from real downgrade counts | Each reason is a word that snaps in with its count: "Too few scored calls x{n}", "One lucky win x{n}", "Only ever long x{n}". Bars grow under each | "Returns are loud. Records are quiet." |
 | 5 | 0:22 to 0:34 | **Dashboard** footage (clip 01) on a tilted slab | Slab flies in and settles flat. Camera pushes onto the five tiles as their numbers count, then onto the slope chart as one line lights | "{N} traders re-scored out of 100." / "{x} of {N} pass." |

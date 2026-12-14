@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   try {
     const { data } = await getAuditCard(traderId, "30D");
     const title = `${data.name}: ${data.band.toUpperCase()} ${data.score.toFixed(1)}/100 on Centaur Audit`;
-    const ranks = data.headlineRank !== null && data.auditedRank !== null ? ` Centaur headline rank #${data.headlineRank}, audited rank #${data.auditedRank}.` : "";
+    const ranks = data.headlineRank !== null && data.auditedRank !== null ? ` #${data.headlineRank} by return on Centaur, #${data.auditedRank} by trust on Centaur Audit.` : "";
     const description = `${dataMode() === "sample" ? "Sample data, not live. " : ""}${data.plain}${ranks} Built on Centaur data. Not financial advice.`;
     return {
       title,

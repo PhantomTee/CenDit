@@ -68,10 +68,10 @@ export default function LeaderboardPage() {
               <h2 id="lb-title">Leaderboard</h2>
               <div className="seg" role="group" aria-label="Rank by">
                 <button type="button" aria-pressed={mode === "headline"} onClick={() => switchMode("headline")}>
-                  Headline rank
+                  Rank by return
                 </button>
                 <button type="button" aria-pressed={mode === "audited"} onClick={() => switchMode("audited")}>
-                  Audited rank
+                  Rank by trust
                 </button>
               </div>
             </div>
@@ -219,8 +219,8 @@ function Overview({ data, window, setWindow }: { data: LeaderboardData; window: 
                 -{fall.auditedRank - fall.headlineRank}
               </div>
               <div className="d">
-                <a href={`/trader/${fall.identity.traderId}?window=${window}`}>{fall.identity.name}</a>, headline #{fall.headlineRank} to audited #
-                {fall.auditedRank}
+                <a href={`/trader/${fall.identity.traderId}?window=${window}`}>{fall.identity.name}</a>: #{fall.headlineRank} by return, #{fall.auditedRank} by
+                trust
               </div>
             </>
           ) : (
@@ -254,7 +254,7 @@ function RankShift({ rows, window }: { rows: LeaderboardRow[]; window: Win }) {
   return (
     <section className="card" aria-labelledby="rs-title">
       <div className="card-head">
-        <h2 id="rs-title">Headline rank to audited rank, {window}</h2>
+        <h2 id="rs-title">Rank by return against rank by trust, {window}</h2>
         <div className="legend" aria-hidden="true">
           <span>
             <i style={{ background: "var(--pass)" }} /> Pass
@@ -268,12 +268,12 @@ function RankShift({ rows, window }: { rows: LeaderboardRow[]; window: Win }) {
         </div>
       </div>
       <div className="well" style={{ padding: ".4rem", overflowX: "auto" }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 540, height: "auto", display: "block" }} role="img" aria-label={`Slope chart of ${n} traders from Centaur headline rank on the left to Audit rank on the right.`}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 540, height: "auto", display: "block" }} role="img" aria-label={`Slope chart of ${n} traders from rank by return (Centaur mean return) on the left to rank by trust (Audit Score) on the right.`}>
           <text x={xL} y={14} textAnchor="middle" style={{ fill: "var(--quiet)", fontSize: 11 }}>
-            Headline
+            By return
           </text>
           <text x={xR} y={14} textAnchor="middle" style={{ fill: "var(--quiet)", fontSize: 11 }}>
-            Audited
+            By trust
           </text>
           {Array.from({ length: Math.ceil(n / 5) }, (_, i) => i * 5 + 1).map((r) => (
             <g key={r}>
@@ -313,16 +313,17 @@ function RankShift({ rows, window }: { rows: LeaderboardRow[]; window: Win }) {
           })}
           {f && (
             <g pointerEvents="none">
-              <rect x={W / 2 - 150} y={(y(f.headlineRank) + y(f.auditedRank)) / 2 - 13} width={300} height={22} rx={4} style={{ fill: "var(--slab)", stroke: "var(--rule-strong)" }} />
+              <rect x={W / 2 - 190} y={(y(f.headlineRank) + y(f.auditedRank)) / 2 - 13} width={380} height={22} rx={4} style={{ fill: "var(--slab)", stroke: "var(--rule-strong)" }} />
               <text x={W / 2} y={(y(f.headlineRank) + y(f.auditedRank)) / 2 - 2} dy="0.35em" textAnchor="middle" style={{ fill: "var(--text)", fontSize: 11.5, fontFamily: "var(--mono)" }}>
-                {f.identity.name.slice(0, 18)} #{f.headlineRank} to #{f.auditedRank}, {f.audit.score.toFixed(1)} {f.audit.band}
+                {f.identity.name.slice(0, 18)}: #{f.headlineRank} by return, #{f.auditedRank} by trust, {f.audit.band}
               </text>
             </g>
           )}
         </svg>
       </div>
       <p className="small muted" style={{ margin: ".5rem .2rem 0" }}>
-        Lines falling to the right are traders whose return looks better than their record. Hover a line to name it, click to open the receipt.
+        Left: Centaur&apos;s top {n} traders by mean return. Right: the same traders ranked by Audit Score, how far each record can be trusted. A
+        falling line means the return looks better than the record behind it. Hover a line to name it, click to open the receipt.
       </p>
     </section>
   );
@@ -447,7 +448,7 @@ function LeaderTable({ rows, mode, window, flip }: { rows: LeaderboardRow[]; mod
     <div className="table-wrap">
       <table>
         <caption className="sr-only">
-          Sorted by {mode === "headline" ? "headline rank (Centaur mean return)" : "audited rank (Audit Score)"}, {window} window
+          Sorted by {mode === "headline" ? "return (Centaur mean return)" : "trust (Audit Score)"}, {window} window
         </caption>
         <thead>
           <tr>
@@ -492,7 +493,7 @@ function LeaderTable({ rows, mode, window, flip }: { rows: LeaderboardRow[]; mod
                   {delta === 0 ? (
                     <span className="muted">0</span>
                   ) : (
-                    <span className={delta > 0 ? "rank-up" : "rank-down"} title={`Headline #${r.headlineRank}, audited #${r.auditedRank}`}>
+                    <span className={delta > 0 ? "rank-up" : "rank-down"} title={`#${r.headlineRank} by return, #${r.auditedRank} by trust`}>
                       {delta > 0 ? "+" : "-"}
                       {Math.abs(delta)}
                     </span>

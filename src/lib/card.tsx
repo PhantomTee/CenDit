@@ -89,8 +89,8 @@ function cardBody(d: AuditCardData) {
         <div style={{ display: "flex", marginLeft: "auto" }}>
           {d.headlineRank !== null && d.auditedRank !== null ? (
             <>
-              <Stat label={`Headline rank ${d.window}`} value={`#${d.headlineRank}`} />
-              <Stat label="Audited rank" value={`#${d.auditedRank}${d.rankedCount ? ` of ${d.rankedCount}` : ""}`} />
+              <Stat label={`Rank by return ${d.window}`} value={`#${d.headlineRank}`} />
+              <Stat label="Rank by trust" value={`#${d.auditedRank}${d.rankedCount ? ` of ${d.rankedCount}` : ""}`} />
             </>
           ) : (
             <Stat label={`Scored calls ${d.window}`} value={`${d.scored ?? 0}`} />

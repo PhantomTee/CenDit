@@ -329,7 +329,7 @@ export function TopBar({ sample }: { sample: boolean }) {
           <a className="tick-inline hide-phone" href={`/trader/${stats.fall.identity.traderId}`} style={{ textDecoration: "none" }}>
             Biggest fall <b>{stats.fall.identity.name}</b>
             <b>
-              #{stats.fall.headlineRank} to #{stats.fall.auditedRank}
+              #{stats.fall.headlineRank} by return, #{stats.fall.auditedRank} by trust
             </b>
           </a>
         )}
