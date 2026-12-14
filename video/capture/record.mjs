@@ -15,6 +15,28 @@ const CLIPS = join(OUT, "clips");
 const STILLS = join(OUT, "stills");
 mkdirSync(CLIPS, { recursive: true });
 mkdirSync(STILLS, { recursive: true });
+import { writeFileSync } from "node:fs";
+
+/* What to film, read from the site's own API so the same script works on sample and live data. */
+async function api(path) {
+  const r = await fetch(`${BASE}${path}`);
+  const j = await r.json();
+  if (!j.ok) throw new Error(`${path}: ${JSON.stringify(j.error ?? j).slice(0, 200)}`);
+  return j;
+}
+const lb = await api("/api/leaderboard?window=30D");
+const map = await api("/api/map?window=30D");
+const rows = lb.data.rows;
+const fall = [...rows].sort((a, b) => b.auditedRank - b.headlineRank - (a.auditedRank - a.headlineRank))[0];
+const held = new Map();
+for (const l of map.data.links) held.set(l.traderId, (held.get(l.traderId) ?? 0) + l.long + l.short);
+const bigId = [...held.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+const slug = (a) => (/^[A-Za-z0-9._-]+$/.test(a.symbol) ? a.symbol : String(a.id));
+const splitAsset = map.data.assets.find((a) => a.split) ?? map.data.assets[0];
+const topAsset = map.data.assets.find((a) => a.id !== splitAsset?.id) ?? map.data.assets[0];
+const query = (rows[0]?.identity.handle ?? rows[0]?.identity.name ?? "a").slice(0, 3);
+writeFileSync(join(OUT, "data.json"), JSON.stringify({ capturedAt: new Date().toISOString(), base: BASE, leaderboard: lb, map }, null, 1));
+console.log(`source ${lb.freshness.source}: receipt ${fall?.identity.name}, bubble ${bigId}, split ${splitAsset?.symbol}, second ${topAsset?.symbol}, search "${query}"`);
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const DESKTOP = { width: 1920, height: 1080 };
@@ -50,10 +72,10 @@ async function glideTo(page, locator, steps = 28) {
   return p;
 }
 
-/** A bubble's screen point by trader name, read from the map's own SVG. */
-async function bubble(page, name) {
+/** A bubble's screen point by trader id, read from the map's own SVG. */
+async function bubble(page, id) {
   return page.evaluate((n) => {
-    const tip = [...document.querySelectorAll(".bm-node")].find((g) => g.querySelector(".bm-label")?.textContent?.startsWith(n));
+    const tip = document.querySelector(`.bm-node[data-id="${n}"]`);
     const c = tip?.querySelector("circle:not([fill='none'])");
     if (!c) return null;
     const r = c.getBoundingClientRect();
@@ -96,7 +118,7 @@ const scenes = [
   {
     name: "02-receipt",
     async run(page) {
-      await page.goto(`${BASE}/trader/1036`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE}/trader/${fall.identity.traderId}`, { waitUntil: "networkidle" });
       await wait(1800);
       await scroll(page, 600, 40, 22);
       await wait(900);
@@ -119,7 +141,7 @@ const scenes = [
       await wait(1200);
       await toTop(page, ".bm", 64);
       await wait(1200);
-      const eq = await bubble(page, "Equity");
+      const eq = await bubble(page, bigId);
       if (eq) {
         await page.mouse.move(eq.x, eq.y, { steps: 40 });
         await wait(1800);
@@ -140,16 +162,16 @@ const scenes = [
         await page.getByRole("button", { name: "Group clusters" }).click();
         await wait(1200);
       }
-      const sol = page.locator(".bm-chip", { hasText: "SOL" });
-      if (await sol.count()) {
-        await glideTo(page, sol);
-        await sol.click();
+      const chip = page.locator(".bm-chip", { hasText: splitAsset.symbol });
+      if (await chip.count()) {
+        await glideTo(page, chip.first());
+        await chip.first().click();
         await wait(2600);
         const share = page.locator(".bm-mini.primary");
         await glideTo(page, share);
         await wait(1400);
       }
-      await page.selectOption("#bm-focus", { label: (await page.locator("#bm-focus option", { hasText: "BTC" }).first().textContent())?.trim() ?? "" });
+      await page.selectOption("#bm-focus", String(topAsset.id));
       await wait(2600);
     },
     stills: ["map-all"],
@@ -157,7 +179,7 @@ const scenes = [
   {
     name: "04-split-card",
     async run(page) {
-      await page.goto(`${BASE}/map/SOL/opengraph-image`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE}/map/${slug(splitAsset)}/opengraph-image`, { waitUntil: "networkidle" });
       await wait(2500);
     },
   },
@@ -168,7 +190,7 @@ const scenes = [
       await wait(1200);
       await page.keyboard.press("Control+k");
       await wait(700);
-      await page.keyboard.type("sol", { delay: 180 });
+      await page.keyboard.type(query, { delay: 180 });
       await wait(1500);
       await page.keyboard.press("ArrowDown");
       await wait(500);
@@ -291,9 +313,9 @@ async function stills(browser) {
     ["home-light", "/", "light", null],
     ["map-dark", "/map", "dark", ".bm"],
     ["map-light", "/map", "light", ".bm"],
-    ["map-sol", "/map/SOL", "dark", ".bm"],
-    ["map-btc", "/map/BTC", "dark", ".bm"],
-    ["receipt", "/trader/1036", "dark", null],
+    ["map-split", `/map/${slug(splitAsset)}`, "dark", ".bm"],
+    ["map-asset", `/map/${slug(topAsset)}`, "dark", ".bm"],
+    ["receipt", `/trader/${fall.identity.traderId}`, "dark", null],
     ["theses", "/theses", "dark", null],
     ["signals", "/signals", "dark", null],
     ["simulator", "/simulator", "dark", null],
@@ -311,11 +333,15 @@ async function stills(browser) {
     await page.screenshot({ path: join(STILLS, `${name}.png`) });
     await page.close();
   }
-  for (const a of ["SOL", "BTC"]) {
-    if (existsSync(join(STILLS, `card-${a}.png`))) continue;
+  const cards = [
+    ["card-split", `/map/${slug(splitAsset)}/opengraph-image`],
+    ["card-trader", `/trader/${fall.identity.traderId}/opengraph-image`],
+  ];
+  for (const [name, path] of cards) {
+    if (existsSync(join(STILLS, `${name}.png`))) continue;
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/map/${a}/opengraph-image`, { waitUntil: "networkidle" });
-    await page.locator("img").screenshot({ path: join(STILLS, `card-${a}.png`) }).catch(() => page.screenshot({ path: join(STILLS, `card-${a}.png`) }));
+    await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+    await page.locator("img").screenshot({ path: join(STILLS, `${name}.png`) }).catch(() => page.screenshot({ path: join(STILLS, `${name}.png`) }));
     await page.close();
   }
   await ctx.close();
