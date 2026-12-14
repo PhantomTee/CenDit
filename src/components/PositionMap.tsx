@@ -351,6 +351,9 @@ function ShareSplit({ asset, win, sample }: { asset: MapAsset; win: Win; sample:
       >
         {copied ? "Link copied" : "Copy link"}
       </button>
+      <a className="bm-mini" href={`${path}/opengraph-image`} download={`${asset.symbol.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-split-card.png`}>
+        Download PNG
+      </a>
       <a className="bm-mini" href={`${path}/opengraph-image`} target="_blank" rel="noopener noreferrer">
         See card
       </a>

@@ -8,6 +8,9 @@ import { plainVerdict } from "@/lib/audit/verdict";
  * Share a trader's Audit Card. The link is the receipt itself: X and Telegram show the card image
  * (opengraph-image.tsx) when the link is posted. Nothing is posted automatically.
  */
+/** A safe file name from a handle or name: letters, digits and dashes only. */
+const fileSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "trader";
+
 export function ShareBar({ trader, window, sample }: { trader: AuditedTrader; window: WindowKey; sample: boolean }) {
   const id = trader.identity.traderId;
   const [origin, setOrigin] = useState("");
@@ -53,12 +56,15 @@ export function ShareBar({ trader, window, sample }: { trader: AuditedTrader; wi
         >
           {copied ? "Link copied" : "Copy link"}
         </button>
+        <a className="btn" href={`/trader/${id}/opengraph-image`} download={`${fileSlug(trader.identity.handle ?? trader.identity.name)}-audit-card.png`}>
+          Download PNG
+        </a>
         <button className="btn" type="button" aria-expanded={preview} onClick={() => setPreview((p) => !p)}>
           {preview ? "Hide card" : "Preview card"}
         </button>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        The card shows the 30D audit and appears when the link is posted on X or Telegram. Nothing is posted for you.
+        The card shows the 30D audit and appears when the link is posted on X or Telegram, or download it as a PNG. Nothing is posted for you.
       </p>
       {preview && (
         // eslint-disable-next-line @next/next/no-img-element
