@@ -7,7 +7,7 @@ import { Avatar } from "./ui";
 
 type Item = { key: string; href: string; group: "Go to" | "Traders"; label: string; trader?: TraderSearchResult };
 
-/** Ctrl+K or Cmd+K anywhere: jump to a screen or open any trader's receipt from the Centaur trader directory. */
+/** Ctrl+K or Cmd+K anywhere: jump to a screen or open any trader's Wrapped from the Centaur trader directory. */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -67,7 +67,7 @@ export function CommandPalette() {
             setStatus(body.data.results.length ? `${body.data.results.length} traders found` : `No trader matches "${q}"`);
           } else setStatus(body.error.message);
         })
-        .catch(() => mine === seq.current && setStatus("Could not reach the Centaur Audit server."));
+        .catch(() => mine === seq.current && setStatus("Could not reach the Pegasus server."));
     }, 300);
     return () => clearTimeout(t);
   }, [text]);
@@ -79,7 +79,7 @@ export function CommandPalette() {
     group: "Go to",
     label,
   }));
-  const people: Item[] = traders.map((t) => ({ key: `t${t.traderId}`, href: `/trader/${t.traderId}`, group: "Traders", label: t.name, trader: t }));
+  const people: Item[] = traders.map((t) => ({ key: `t${t.traderId}`, href: `/wrapped/${t.traderId}`, group: "Traders", label: t.name, trader: t }));
   const items = [...people, ...pages];
 
   const go = (i: number) => {

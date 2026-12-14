@@ -1,13 +1,60 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ApiResponse, LeaderboardData } from "@/lib/data/types";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ApiResponse } from "@/lib/data/types";
 import { CommandPalette } from "./CommandPalette";
 
 /* ------------------------------ Icons ------------------------------ */
 
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 export const ICONS: Record<string, ReactNode> = {
+  home: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <path d="M3 11l9-7 9 7M5 10v10h14V10" />
+    </svg>
+  ),
+  portfolio: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18" />
+    </svg>
+  ),
+  backtest: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <path d="M3 20h18M4 16l5-5 4 3 7-8" />
+      <path d="M15 6h5v5" />
+    </svg>
+  ),
+  check: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+    </svg>
+  ),
+  wrapped: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="M8 8h8M8 12h5M8 16h8" />
+    </svg>
+  ),
+  play: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <path d="M12 3v18M5 8l-2 4 2 4M19 8l2 4-2 4" />
+      <path d="M8 12h-4M20 12h-4" />
+    </svg>
+  ),
+  recap: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <rect x="3" y="4" width="18" height="17" rx="2" />
+      <path d="M3 9h18M8 2v4M16 2v4M7 14h4M7 17h7" />
+    </svg>
+  ),
+  talk: (
+    <svg viewBox="0 0 24 24" {...S}>
+      <path d="M4 5h11v8H8l-4 3z" />
+      <path d="M15 9h5v8l-3-2h-6v-2" />
+    </svg>
+  ),
   board: (
     <svg viewBox="0 0 24 24" {...S}>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
@@ -76,25 +123,25 @@ export const ICONS: Record<string, ReactNode> = {
 };
 
 export const SCREENS = [
-  { href: "/", label: "Leaderboard", icon: "board" },
-  { href: "/map", label: "Position map", icon: "map" },
-  { href: "/search", label: "Search", icon: "search" },
-  { href: "/theses", label: "Theses", icon: "theses" },
-  { href: "/signals", label: "Signals", icon: "signals" },
-  { href: "/simulator", label: "Paper copy", icon: "copy" },
-  { href: "/compare", label: "Compare", icon: "compare" },
-  { href: "/watchlist", label: "Watchlist", icon: "watch" },
-  { href: "/methodology", label: "Methodology", icon: "method" },
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/portfolio", label: "Portfolio Check", icon: "portfolio" },
+  { href: "/backtest", label: "Copy Backtest", icon: "backtest" },
+  { href: "/check", label: "Check a Post", icon: "check" },
+  { href: "/wrapped", label: "Trader Wrapped", icon: "wrapped" },
+  { href: "/play", label: "Follow or Fade", icon: "play" },
+  { href: "/recap", label: "Daily Recap", icon: "recap" },
+  { href: "/talk", label: "Talk vs Trade", icon: "talk" },
 ] as const;
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-/** Two bars: the headline number and the audited one beside it. */
+/** Pegasus mark: three rising bars swept back like a wing. */
 export function BrandMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
-      <rect x="2" y="2" width="6" height="16" rx="1.5" style={{ fill: "var(--signal)" }} />
-      <rect x="12" y="9" width="6" height="9" rx="1.5" style={{ fill: "var(--pass)" }} />
+      <path d="M2 18L6 6h3.4L5.4 18z" style={{ fill: "var(--signal)" }} />
+      <path d="M7.4 18L11.4 2h3.4l-4 16z" style={{ fill: "var(--signal)", opacity: 0.75 }} />
+      <path d="M12.8 18l2.6-9H19l-2.6 9z" style={{ fill: "var(--long)" }} />
     </svg>
   );
 }
@@ -151,7 +198,7 @@ function AppearanceMenu({ onClose, sample }: { onClose: () => void; sample: bool
   return (
     <div className="menu" ref={ref} role="dialog" aria-label="Appearance and shortcuts">
       <div className="row">
-        <strong>Centaur Audit</strong>
+        <strong>Pegasus</strong>
         <span className="muted">{sample ? "sample data" : "live data"}</span>
       </div>
       <hr />
@@ -169,9 +216,6 @@ function AppearanceMenu({ onClose, sample }: { onClose: () => void; sample: bool
         <span>Find a trader</span>
         <span className="muted">Ctrl K</span>
       </div>
-      <a className="row" href="/methodology">
-        <span>How the score works</span>
-      </a>
       <a className="row" href="https://docs.centaur.io" rel="noreferrer">
         <span>Centaur API docs</span>
       </a>
@@ -187,10 +231,10 @@ export function Rail({ sample }: { sample: boolean }) {
   return (
     <>
       <nav className={`rail${menu ? " open" : ""}`} aria-label="Main">
-        <a className="mark" href="/" aria-label="Centaur Audit leaderboard">
+        <a className="mark" href="/" aria-label="Pegasus home">
           <BrandMark />
           <span className="rail-label" aria-hidden="true">
-            Centaur Audit
+            Pegasus
           </span>
         </a>
         {SCREENS.map((s) => (
@@ -215,7 +259,8 @@ export function Rail({ sample }: { sample: boolean }) {
   );
 }
 
-const TABS = ["/", "/map", "/search", "/signals"] as const;
+const TABS = ["/", "/portfolio", "/play", "/check"] as const;
+const SHORT: Record<string, string> = { "/portfolio": "Portfolio", "/play": "Play", "/check": "Check" };
 
 function TabBar({ sample }: { sample: boolean }) {
   const path = usePathname();
@@ -230,7 +275,7 @@ function TabBar({ sample }: { sample: boolean }) {
         {tabs.map((s) => (
           <a key={s.href} href={s.href} aria-current={isActive(path, s.href) ? "page" : undefined}>
             {ICONS[s.icon]}
-            {s.label === "Position map" ? "Map" : s.label}
+            {SHORT[s.href] ?? s.label}
           </a>
         ))}
         <button type="button" aria-expanded={sheet} aria-current={restActive ? "page" : undefined} onClick={() => setSheet(true)}>
@@ -274,62 +319,45 @@ function TabBar({ sample }: { sample: boolean }) {
 
 const fmtUtc = (iso: string) => `${iso.slice(11, 16)} UTC`;
 
-/** Figures from the cached 30D leaderboard: the same read the leaderboard screen uses. */
+/** Last 24 hours of Centaur activity, from the same read as the Daily Recap screen. */
 export function TopBar({ sample }: { sample: boolean }) {
-  const [lb, setLb] = useState<{ data: LeaderboardData; fetchedAt: string } | null>(null);
+  const [r, setR] = useState<{ data: RecapLite; fetchedAt: string } | null>(null);
   useEffect(() => {
     let alive = true;
-    fetch("/api/leaderboard?window=30D", { cache: "no-store" })
-      .then(async (r) => (await r.json()) as ApiResponse<LeaderboardData>)
-      .then((b) => alive && b.ok && setLb({ data: b.data, fetchedAt: b.freshness.fetchedAt }))
+    fetch("/api/recap", { cache: "no-store" })
+      .then(async (x) => (await x.json()) as ApiResponse<RecapLite>)
+      .then((b) => alive && b.ok && setR({ data: b.data, fetchedAt: b.freshness.fetchedAt }))
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
-
-  const stats = useMemo(() => {
-    if (!lb) return null;
-    const rows = lb.data.rows;
-    const pass = rows.filter((r) => r.audit.band === "Pass").length;
-    const fail = rows.filter((r) => r.audit.band === "Fail").length;
-    const fall = [...rows].sort((a, b) => b.auditedRank - b.headlineRank - (a.auditedRank - a.headlineRank))[0];
-    const cov = rows.map((r) => r.input.windows["30D"].coverageRatio).filter((x): x is number => typeof x === "number").sort((a, b) => a - b);
-    const medCov = cov.length ? cov[Math.floor(cov.length / 2)] : null;
-    return { n: rows.length, pass, fail, fall, medCov };
-  }, [lb]);
-
+  const top = r?.data.piledInto[0];
   return (
     <header className="topbar">
       <a className="brand" href="/">
-        Centaur Audit
+        Pegasus
       </a>
-      <div className="ticks" aria-label="Audit summary, 30 day window">
+      <div className="ticks" aria-label="Last 24 hours on Centaur">
         <div className="tick big">
-          <span className="k">Audited, 30D</span>
-          <span className="v">{stats ? stats.n : "--"}</span>
+          <span className="k">Trades, 24h</span>
+          <span className="v">{r ? r.data.events : "--"}</span>
         </div>
         <div className="tick">
-          <span className="k">Pass</span>
-          <span className="v" style={{ color: "var(--pass)" }}>
-            {stats ? stats.pass : "--"}
-          </span>
-        </div>
-        <div className="tick">
-          <span className="k">Fail</span>
-          <span className="v" style={{ color: "var(--fail)" }}>
-            {stats ? stats.fail : "--"}
-          </span>
+          <span className="k">Traders</span>
+          <span className="v">{r ? r.data.traders : "--"}</span>
         </div>
         <div className="tick hide-phone">
-          <span className="k">Median coverage</span>
-          <span className="v">{stats?.medCov != null ? `${Math.round(stats.medCov * 100)}%` : "--"}</span>
+          <span className="k">Long share</span>
+          <span className="v" style={{ color: "var(--long)" }}>
+            {r?.data.longShare != null ? `${Math.round(r.data.longShare)}%` : "--"}
+          </span>
         </div>
-        {stats?.fall && stats.fall.auditedRank > stats.fall.headlineRank && (
-          <a className="tick-inline hide-phone" href={`/trader/${stats.fall.identity.traderId}`} style={{ textDecoration: "none" }}>
-            Biggest fall <b>{stats.fall.identity.name}</b>
+        {top && (
+          <a className="tick-inline hide-phone" href="/recap" style={{ textDecoration: "none" }}>
+            Most opened <b>{top.symbol}</b>
             <b>
-              #{stats.fall.headlineRank} by return, #{stats.fall.auditedRank} by trust
+              {top.openLong} long, {top.openShort} short
             </b>
           </a>
         )}
@@ -339,14 +367,21 @@ export function TopBar({ sample }: { sample: boolean }) {
         </span>
       </div>
       <div className="end">
-        {lb && (
+        {r && (
           <div className="tick hide-phone">
             <span className="k">Fetched</span>
-            <span className="v">{fmtUtc(lb.fetchedAt)}</span>
+            <span className="v">{fmtUtc(r.fetchedAt)}</span>
           </div>
         )}
         <CommandPalette />
       </div>
     </header>
   );
+}
+
+interface RecapLite {
+  events: number;
+  traders: number;
+  longShare: number | null;
+  piledInto: { symbol: string; openLong: number; openShort: number }[];
 }

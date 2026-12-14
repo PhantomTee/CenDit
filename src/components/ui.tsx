@@ -23,7 +23,7 @@ export function useApi<T>(url: string | null): Load<T> {
         if (body.ok) setS({ state: "ok", data: body.data, freshness: body.freshness });
         else setS({ state: "error", message: body.error.message, code: body.error.code, candidates: body.error.candidates });
       })
-      .catch(() => alive && setS({ state: "error", message: "Could not reach the Centaur Audit server.", code: "NETWORK" }));
+      .catch(() => alive && setS({ state: "error", message: "Could not reach the Pegasus server.", code: "NETWORK" }));
     return () => {
       alive = false;
     };

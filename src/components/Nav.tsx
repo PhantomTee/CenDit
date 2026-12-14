@@ -2,15 +2,14 @@
 import { usePathname } from "next/navigation";
 
 export const NAV_LINKS = [
-  ["/", "Leaderboard"],
-  ["/map", "Position map"],
-  ["/search", "Search"],
-  ["/theses", "Theses"],
-  ["/signals", "Signals"],
-  ["/simulator", "Paper copy"],
-  ["/compare", "Compare"],
-  ["/watchlist", "Watchlist"],
-  ["/methodology", "Methodology"],
+  ["/", "Home"],
+  ["/portfolio", "Portfolio Check"],
+  ["/backtest", "Copy Backtest"],
+  ["/check", "Check a Post"],
+  ["/wrapped", "Trader Wrapped"],
+  ["/play", "Follow or Fade"],
+  ["/recap", "Daily Recap"],
+  ["/talk", "Talk vs Trade"],
 ] as const;
 
 export function Nav() {

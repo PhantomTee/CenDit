@@ -4,10 +4,17 @@ const nextConfig = {
   poweredByHeader: false,
   // The share cards read their fonts from disk, so the font files must ship with those routes.
   outputFileTracingIncludes: {
-    "/trader/[id]/opengraph-image": ["./src/lib/card-fonts/*.woff"],
-    "/trader/[id]/twitter-image": ["./src/lib/card-fonts/*.woff"],
-    "/map/[asset]/opengraph-image": ["./src/lib/card-fonts/*.woff"],
-    "/map/[asset]/twitter-image": ["./src/lib/card-fonts/*.woff"],
+    "/api/card/[kind]": ["./src/lib/card-fonts/*.woff"],
+  },
+  // The audit screens from the first version of this project now point at the Pegasus tool that replaced them.
+  async redirects() {
+    return [
+      { source: "/trader/:id", destination: "/wrapped/:id", permanent: false },
+      { source: "/map/:path*", destination: "/portfolio", permanent: false },
+      { source: "/simulator", destination: "/backtest", permanent: false },
+      { source: "/search", destination: "/wrapped", permanent: false },
+      { source: "/:old(compare|watchlist|methodology|signals|theses)/:path*", destination: "/", permanent: false },
+    ];
   },
   // sanitize-html is reached only through src/lib/data/service.ts, which imports
   // "server-only", so it never reaches client bundles. It is bundled rather than

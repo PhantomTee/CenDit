@@ -193,6 +193,213 @@ function resolveAssetRefs(refs: string): number[] {
   return out;
 }
 
+/* ------------------------------ Pegasus reads ------------------------------ */
+
+const DAY = 86_400_000;
+const iso = (t: number) => new Date(t).toISOString();
+const timeRange = (q: Query, defaultDays: number) => ({
+  st: q.startTime ? Date.parse(String(q.startTime)) : SAMPLE_NOW - defaultDays * DAY,
+  et: q.endTime ? Date.parse(String(q.endTime)) : Date.now(),
+});
+const assetSummary = (id: number) => {
+  const a = SAMPLE_ASSETS.find((x) => x.id === id);
+  return { id, name: a?.name ?? "Unknown", symbol: a?.symbol ?? "?", slug: a?.slug ?? null, logoUrl: null };
+};
+const assetFilter = (q: Query): number[] | null => (q.assetRefs ? resolveAssetRefs(String(q.assetRefs)) : ids(q.assetIds));
+
+function assetReads(path: string, q: Query) {
+  const asked = ids(q.assetIds) ?? [];
+  const refs = q.assetRefs ? String(q.assetRefs).split(",").map((x) => x.trim()).filter(Boolean) : [];
+  const missingAssetRefs: string[] = [];
+  const all = [...asked];
+  for (const r of refs) {
+    const hit = resolveAssetRefs(r);
+    if (hit.length) all.push(...hit);
+    else missingAssetRefs.push(r);
+  }
+  const want = [...new Set(all)];
+  const known = want.filter((id) => SAMPLE_ASSETS.some((a) => a.id === id));
+  const meta = { requestedAssetIds: asked, missingAssetIds: want.filter((id) => !known.includes(id)), requestedAssetRefs: refs, missingAssetRefs, serverTime: iso(Date.now()) };
+  const pct = (a: number, t: number) => (t ? r2((a / t) * 100) : null);
+  const results = known.map((assetId) => {
+    const open = SAMPLE_OPEN.filter((o) => o.assetId === assetId);
+    const longs = open.filter((o) => o.direction === "long");
+    const shorts = open.filter((o) => o.direction === "short");
+    const lt = [...new Set(longs.map((o) => o.traderId))];
+    const stt = [...new Set(shorts.map((o) => o.traderId))];
+    if (path === "/assets/positioning") {
+      return {
+        assetId,
+        openLongPositionsCount: longs.length,
+        openShortPositionsCount: shorts.length,
+        totalOpenPositionsCount: open.length,
+        distinctHoldersCount: new Set(open.map((o) => o.traderId)).size,
+        longPercentage: pct(longs.length, open.length),
+        shortPercentage: pct(shorts.length, open.length),
+        dataComputedAt: iso(SAMPLE_NOW),
+      };
+    }
+    const label = lt.length > stt.length ? "long" : stt.length > lt.length ? "short" : "neutral";
+    return {
+      assetId,
+      summary: {
+        marketPositioning: { label, longCount: lt.length, shortCount: stt.length, longPercentage: pct(lt.length, lt.length + stt.length), shortPercentage: pct(stt.length, lt.length + stt.length) },
+        topTraderIds: { long: lt.slice(0, 5), short: stt.slice(0, 5) },
+      },
+    };
+  });
+  if (path === "/assets/positioning") return { results, meta };
+  return { filtersApplied: { traderIds: [], direction: null, appliedTimeRange: { startTime: null, endTime: null } }, results, meta };
+}
+
+function rankingsGet(q: Query) {
+  const metric = String(q.metric ?? "win_rate");
+  const w = (["1D", "7D", "30D"].includes(String(q.timeBasedPerformanceWindow)) ? q.timeBasedPerformanceWindow : "30D") as Horizon;
+  const assets = assetFilter(q);
+  const { st, et } = timeRange(q, 365);
+  const minP = q.minPositions === undefined || q.minPositions === null ? 3 : Number(q.minPositions);
+  const dir = q.direction ? String(q.direction) : null;
+  const activity = metric === "position_count" || metric === "event_count";
+  const rows = SAMPLE_PROFILES.map((p) => {
+    const ps = SAMPLE_POSITIONS.filter((x) => {
+      const t = Date.parse(x.openAt);
+      return x.traderId === p.id && t >= st && t <= et && (!assets || assets.includes(x.assetId)) && (!dir || x.direction === dir);
+    });
+    const rets = ps.map((x) => x.timeBasedPerformances[w]).filter((r) => r?.status === "ready" && r.returnPercentage !== null).map((r) => r!.returnPercentage as number);
+    const m = mean(rets);
+    const s = sd(rets);
+    const perf = {
+      window: w,
+      averageReturnPercentage: m === null ? null : r2(m),
+      medianReturnPercentage: median(rets) === null ? null : r2(median(rets)!),
+      winRatePercentage: rets.length ? r2((rets.filter((x) => x > 0).length / rets.length) * 100) : null,
+      sharpeRatio: m !== null && s ? r2(m / s) : null,
+      positionsCount: ps.length,
+      coverage: { sampledPositionsCount: ps.length, scoredPositionsCount: rets.length, ratio: ps.length ? r2(rets.length / ps.length) : 0 },
+    };
+    const longCount = ps.filter((x) => x.direction === "long").length;
+    const value: Record<string, number | null> = {
+      position_count: ps.length,
+      event_count: SAMPLE_EVENTS.filter((e) => ps.some((x) => x.id === e.positionId)).length,
+      win_rate: perf.winRatePercentage,
+      avg_return: perf.averageReturnPercentage,
+      median_return: perf.medianReturnPercentage,
+      sharpe_ratio: perf.sharpeRatio,
+    };
+    return {
+      traderId: p.id,
+      rank: 0,
+      metricValue: value[metric] ?? null,
+      eventCount: value.event_count as number,
+      positionCount: ps.length,
+      directionBias: {
+        label: longCount * 2 > ps.length ? "long" : longCount * 2 < ps.length ? "short" : "neutral",
+        longCount,
+        shortCount: ps.length - longCount,
+        longPercentage: ps.length ? r2((longCount / ps.length) * 100) : null,
+        shortPercentage: ps.length ? r2(((ps.length - longCount) / ps.length) * 100) : null,
+      },
+      timeBasedPerformance: perf,
+      scored: rets.length,
+    };
+  }).filter((r) => (activity ? r.positionCount > 0 : r.scored >= minP && r.metricValue !== null));
+  rows.sort((a, b) => (b.metricValue ?? -Infinity) - (a.metricValue ?? -Infinity));
+  const limit = Math.min(50, Number(q.limit ?? 10) || 10);
+  const results = rows.slice(0, limit).map(({ scored: _s, ...r }, i) => ({ ...r, rank: i + 1 }));
+  return {
+    filtersApplied: { metric, assetIds: assets ?? [], direction: dir, timeBasedPerformanceWindow: w, minPositions: minP, windowEvaluability: null, appliedTimeRange: { startTime: iso(st), endTime: iso(et) } },
+    results,
+    meta: { totalCandidates: rows.length, serverTime: iso(Date.now()) },
+  };
+}
+
+/** Sample trade views: opinions with no position. Some lead to a trade within days, most do not. */
+const SAMPLE_VIEWS: { id: number; direction: "long" | "short"; traderId: number; assetId: number; messageId: string; writtenAt: string }[] = (() => {
+  let a = 77;
+  const rand = () => ((a = (a * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  const out: (typeof SAMPLE_VIEWS)[number][] = [];
+  let id = 300_000;
+  for (const p of SAMPLE_PROFILES) {
+    const traded = [...new Set(SAMPLE_POSITIONS.filter((x) => x.traderId === p.id).map((x) => x.assetId))];
+    const n = 3 + Math.floor(rand() * 14);
+    for (let k = 0; k < n; k++) {
+      const onTraded = traded.length && rand() < 0.45;
+      const assetId = onTraded ? traded[Math.floor(rand() * traded.length)] : SAMPLE_ASSETS[Math.floor(rand() * SAMPLE_ASSETS.length)].id;
+      out.push({ id: ++id, direction: rand() < 0.7 ? "long" : "short", traderId: p.id, assetId, messageId: `sample-view-${id}`, writtenAt: iso(SAMPLE_NOW - Math.floor(rand() * 58 * DAY) - 3_600_000) });
+    }
+  }
+  return out.sort((x, y) => y.writtenAt.localeCompare(x.writtenAt));
+})();
+
+function viewsIn(q: Query) {
+  const t = ids(q.traderIds);
+  const a = assetFilter(q);
+  const { st, et } = timeRange(q, 90);
+  return SAMPLE_VIEWS.filter((v) => {
+    const w = Date.parse(v.writtenAt);
+    return w >= st && w <= et && (!t || t.includes(v.traderId)) && (!a || a.includes(v.assetId)) && (!q.directions || String(q.directions).includes(v.direction));
+  });
+}
+
+function feed(q: Query) {
+  const t = ids(q.traderIds);
+  const a = assetFilter(q);
+  const { st, et } = timeRange(q, 7);
+  const kinds = String(q.kinds ?? "trade");
+  const groups = new Map<string, { msg: (typeof SAMPLE_MESSAGES)[number]; events: typeof SAMPLE_EVENTS }>();
+  if (kinds.includes("trade")) {
+    for (const e of SAMPLE_EVENTS) {
+      if (!e.messageId) continue;
+      const time = Date.parse(e.timeOfEvent);
+      if (time < Math.max(st, Date.now() - 7 * DAY) || time > et || (t && !t.includes(e.traderId)) || (a && !a.includes(e.assetId))) continue;
+      const msg = SAMPLE_MESSAGES.find((m) => m.id === e.messageId);
+      if (!msg) continue;
+      const g = groups.get(msg.id) ?? { msg, events: [] };
+      g.events.push(e);
+      groups.set(msg.id, g);
+    }
+  }
+  const prof = (id: number) => SAMPLE_PROFILES.find((p) => p.id === id)!;
+  const rows = [...groups.values()].map(({ msg, events }) => ({
+    id: msg.id,
+    writtenAt: msg.source.preview.writtenAt,
+    source: { platform: msg.source.platform, url: msg.source.preview.url, text: msg.source.preview.text, attachments: [], identity: msg.source.identity, x: null },
+    trader: { id: msg.traderId, name: prof(msg.traderId).name, slug: prof(msg.traderId).handle, avatarUrl: null },
+    events: events.map((e) => ({ ...e, priceInstrumentId: null, asset: assetSummary(e.assetId) })),
+    views: [] as unknown[],
+  }));
+  rows.sort((x, y) => y.writtenAt.localeCompare(x.writtenAt));
+  const p = page(rows, q);
+  return { ...p, meta: { ...p.meta, appliedTimeRange: { startTime: iso(st), endTime: iso(et) }, dataComputedAt: iso(SAMPLE_NOW) } };
+}
+
+function activity(q: Query) {
+  const t = ids(q.traderIds);
+  const { st, et } = timeRange(q, 30);
+  const inRange = (s: string) => Date.parse(s) >= st && Date.parse(s) <= et;
+  const traders = t ?? SAMPLE_PROFILES.map((p) => p.id);
+  const results = traders.map((traderId) => {
+    const msgs = SAMPLE_MESSAGES.filter((m) => m.traderId === traderId && inRange(m.source.preview.writtenAt));
+    const evs = SAMPLE_EVENTS.filter((e) => e.traderId === traderId && inRange(e.timeOfEvent));
+    const buckets = new Map<string, { start: string; end: string; messageCount: number; eventCount: number }>();
+    const bump = (when: string, k: "messageCount" | "eventCount") => {
+      const day = when.slice(0, 10);
+      const b = buckets.get(day) ?? { start: `${day}T00:00:00.000Z`, end: `${day}T23:59:59.999Z`, messageCount: 0, eventCount: 0 };
+      b[k]++;
+      buckets.set(day, b);
+    };
+    msgs.forEach((m) => bump(m.source.preview.writtenAt, "messageCount"));
+    evs.forEach((e) => bump(e.timeOfEvent, "eventCount"));
+    return { traderId, messageCount: msgs.length, eventCount: evs.length, buckets: [...buckets.values()].sort((x, y) => x.start.localeCompare(y.start)) };
+  }).filter((r) => r.messageCount + r.eventCount > 0);
+  results.sort((x, y) => y.messageCount + y.eventCount - (x.messageCount + x.eventCount));
+  return {
+    filtersApplied: { groupBy: "trader", interval: "day", eventTypes: [], traderIds: t ?? [], appliedTimeRange: { startTime: iso(st), endTime: iso(et) } },
+    results: results.slice(0, Math.min(50, Number(q.limit ?? 10) || 10)),
+    meta: { totalMessages: results.reduce((s, r) => s + r.messageCount, 0), totalEvents: results.reduce((s, r) => s + r.eventCount, 0), serverTime: iso(Date.now()) },
+  };
+}
+
 function signalFailure(path: string): void {
   const mode = process.env.SAMPLE_SIGNAL_FAILURE;
   if (!mode) return;
@@ -250,7 +457,14 @@ function handleGet(path: string, q: Query): unknown {
     const timeOf = (x: unknown) => ("openAt" in (x as object) ? (x as { openAt: string }).openAt : (x as { timeOfEvent: string }).timeOfEvent);
     const rows = (src as unknown[])
       .filter((x) => {
-        const r = x as { traderId: number; assetId: number };
+        const r = x as { id: number; traderId: number; assetId: number; direction: string; type?: string; positionId?: number };
+        const when = Date.parse(timeOf(x));
+        const posIds = ids(q.positionIds);
+        if (q.startTime && when < Date.parse(String(q.startTime))) return false;
+        if (q.endTime && when > Date.parse(String(q.endTime))) return false;
+        if (posIds && !posIds.includes(path === "/events" ? (r.positionId as number) : r.id)) return false;
+        if (q.types && path === "/events" && !String(q.types).split(",").includes(r.type as string)) return false;
+        if (q.directions && !String(q.directions).split(",").includes(r.direction)) return false;
         return (!t || t.includes(r.traderId)) && (!a || a.includes(r.assetId));
       })
       .sort((x, y) => timeOf(y).localeCompare(timeOf(x)));
@@ -281,6 +495,11 @@ function handleGet(path: string, q: Query): unknown {
     const { backerItems, ...thesis } = t;
     return { requestedId: t.id, thesisId: t.id, mergedFromId: null, thesis, backers: { items: backerItems, total: backerItems.length, returned: backerItems.length } };
   }
+  if (path === "/assets/positioning" || path === "/assets/stats") return assetReads(path, q);
+  if (path === "/traders/rankings") return rankingsGet(q);
+  if (path === "/feed") return feed(q);
+  if (path === "/views") return page(viewsIn(q), q);
+  if (path === "/activity-summaries") return activity(q);
   if (path.startsWith("/signals/")) {
     signalFailure(path);
     const crowd = netByAsset(() => true);

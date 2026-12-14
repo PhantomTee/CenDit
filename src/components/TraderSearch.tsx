@@ -12,7 +12,7 @@ type State =
 
 const DEBOUNCE_MS = 350;
 
-/** Audit any trader Centaur tracks, not only the top 50: Centaur trader directory search, then the receipt. */
+/** Find any trader Centaur tracks, then open their Wrapped. */
 export function TraderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const [text, setText] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -35,7 +35,7 @@ export function TraderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
           if (mine !== seq.current) return;
           setState(body.ok ? { kind: "ok", data: body.data } : { kind: "error", message: body.error.message });
         })
-        .catch(() => mine === seq.current && setState({ kind: "error", message: "Could not reach the Centaur Audit server." }));
+        .catch(() => mine === seq.current && setState({ kind: "error", message: "Could not reach the Pegasus server." }));
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [text]);
@@ -48,10 +48,10 @@ export function TraderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        if (results.length === 1) window.location.href = `/trader/${results[0].traderId}`;
+        if (results.length === 1) window.location.href = `/wrapped/${results[0].traderId}`;
       }}
     >
-      <label htmlFor={inputId}>Audit any trader Centaur tracks</label>
+      <label htmlFor={inputId}>Find any trader Centaur tracks</label>
       <input
         id={inputId}
         type="text"
@@ -74,14 +74,14 @@ export function TraderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
           <ul>
             {results.map((r) => (
               <li key={r.traderId}>
-                <a className="who" href={`/trader/${r.traderId}`}>
+                <a className="who" href={`/wrapped/${r.traderId}`}>
                   <Avatar name={r.name} url={r.avatarUrl} />
                   <span>
                     {r.name} {r.handle && <span className="muted small">@{r.handle}</span>}
-                    <span className="muted small"> · {r.platform === "TELEGRAM" ? "Telegram" : r.platform ?? "platform unknown"}</span>
+                    <span className="muted small">, {r.platform === "TELEGRAM" ? "Telegram" : r.platform ?? "platform unknown"}</span>
                   </span>
                   <span className="small" style={{ marginLeft: "auto" }}>
-                    Audit receipt
+                    Open Wrapped
                   </span>
                 </a>
               </li>
