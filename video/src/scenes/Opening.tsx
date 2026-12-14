@@ -117,9 +117,9 @@ export function Opening({ film }: { film: Film }) {
             >
               <span style={{ ...num, fontSize: 30, fontWeight: 700, color: fallP > 0 ? C.short : C.text }}>#{rankNow}</span>
               <span style={{ fontFamily: SANS, fontSize: 32, fontWeight: 600, color: C.text }}>{film.fall.name}</span>
-              <span style={{ ...num, fontSize: 26, color: C.short, overflow: "hidden", whiteSpace: "nowrap", maxWidth: landed * 220, opacity: landed }}>
-                {film.fall.trust - film.fall.rank} places down
-              </span>
+            </div>
+            <div style={{ ...num, position: "absolute", left: px + 18, top: py + 42, fontSize: 26, color: C.short, opacity: landed, transform: `translateY(${(1 - landed) * -10}px)` }}>
+              {film.fall.trust - film.fall.rank} places down
             </div>
           </>
         )}
