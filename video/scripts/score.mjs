@@ -1,7 +1,7 @@
 // The promo's music, synthesised from code and cut to the film's shot list:
-// an A minor pulse that drops with the #3 to #47 line, hits on each cut, a
-// groove from the dashboard on, a break on the split card and a resolve at
-// the end. Writes capture/out/audio/score.wav (48 kHz stereo, 90 s).
+// an A minor pulse under the opening question, a hit on the Pegasus reveal and
+// on each cut, a groove from the first tool on, a break into the daily recap and
+// a resolve on the end card. Writes capture/out/audio/score.wav (48 kHz stereo, 90 s).
 //   node scripts/score.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,17 +37,17 @@ const blep = (p, dt) => (p < dt ? ((p /= dt), p + p - p * p - 1) : p > 1 - dt ? 
 // ---------- arrangement ----------
 const AM = [57, 60, 64], F = [53, 57, 60], CM = [55, 60, 64], G = [55, 59, 62];
 const PROG = [AM, F, CM, G];
-const chordAt = (t) => (t < 14 ? AM : PROG[Math.floor((t - 14) / 4) % 4]);
-const drumsOn = (t) => (t >= 14 && t < 64) || (t >= 66 && t < 81);
-const fullGroove = (t) => (t >= 22 && t < 64) || (t >= 66 && t < 81);
+const chordAt = (t) => (t < 10.5 ? AM : PROG[Math.floor((t - 10.5) / 4) % 4]);
+const drumsOn = (t) => (t >= 10.5 && t < 64.2) || (t >= 66 && t < 84);
+const fullGroove = (t) => (t >= 15.8 && t < 64.2) || (t >= 66 && t < 84);
 const padCut = (t) =>
-  t < 10 ? 380 + 40 * t : t < 14 ? 1400 : t < 22 ? 1100 : t < 49 ? 1700 : t < 81 ? 2300 : Math.max(300, 2300 - (t - 81) * 280);
+  t < 5.2 ? 380 + 60 * t : t < 10.5 ? 1400 : t < 15.8 ? 1100 : t < 45.2 ? 1700 : t < 84 ? 2300 : Math.max(300, 2300 - (t - 84) * 330);
 const padGain = (t) => (t < 1 ? t : t > 86 ? Math.max(0, (90 - t) / 4) : 1);
 
 // ---------- pads: two detuned saws per note, chord by chord ----------
-const segs = [{ s: 0, e: 14, c: AM }];
-for (let s = 14; s < 81; s += 4) segs.push({ s, e: Math.min(s + 4, 81), c: chordAt(s) });
-segs.push({ s: 81, e: 90, c: AM });
+const segs = [{ s: 0, e: 10.5, c: AM }];
+for (let s = 10.5; s < 84; s += 4) segs.push({ s, e: Math.min(s + 4, 84), c: chordAt(s) });
+segs.push({ s: 84, e: 90, c: AM });
 for (const { s, e, c } of segs) {
   for (const m of [...c, c[0] - 12]) {
     for (const det of [-0.07, 0.07]) {
@@ -92,10 +92,10 @@ function hat(t0, amp = 1, len = 0.028) {
     drums[i] += flt(noise(), 8000, 0.7).hp * Math.exp(-k / SR / len) * 0.09 * amp;
   }
 }
-for (let t = 0; t < 81; t += BEAT / 2) {
+for (let t = 0; t < 84; t += BEAT / 2) {
   const beat = Math.round(t / BEAT * 2) / 2;
   const onBeat = Number.isInteger(beat);
-  if (t >= 1.5 && t < 9.5 && !onBeat) hat(t, 0.45); // the intro clock
+  if (t >= 1.5 && t < 5 && !onBeat) hat(t, 0.45); // the intro clock
   if (!drumsOn(t)) continue;
   const inBar = beat % 2;
   if (fullGroove(t)) {
@@ -114,12 +114,12 @@ for (const t0 of kicks) {
 }
 
 // ---------- bass: eighths on the root ----------
-for (let t = 1; t < 81; t += BEAT / 2) {
-  if (t < 14 && Math.round(t * 4) % 2 !== 0) continue; // quarters in the intro
-  if (t >= 10 && t < 14) continue;
-  if (t >= 64 && t < 66) continue;
+for (let t = 1; t < 84; t += BEAT / 2) {
+  if (t < 10.5 && Math.round(t * 4) % 2 !== 0) continue; // quarters in the intro
+  if (t >= 4.6 && t < 5.2) continue;
+  if (t >= 64.2 && t < 66) continue;
   const root = chordAt(t)[0] - 24, f = mtof(root), dt = f / SR, flt = svf();
-  const amp = t < 10 ? 0.5 : t < 22 ? 0.8 : 1;
+  const amp = t < 5.2 ? 0.5 : t < 15.8 ? 0.8 : 1;
   let p = 0, s = 0;
   for (let i = at(t), k = 0; k < at(0.24) && i < N; i++, k++) {
     const d = k / SR;
@@ -133,11 +133,11 @@ for (let t = 1; t < 81; t += BEAT / 2) {
 // ---------- arp: sixteenth plucks through the chord ----------
 const ORDER = [0, 1, 2, 3, 2, 1, 3, 2];
 let step = 0;
-for (let t = 12; t < 85; t += BEAT / 4, step++) {
-  if (t >= 64 && t < 64.5) continue;
+for (let t = 5.2; t < 88; t += BEAT / 4, step++) {
+  if (t >= 64.2 && t < 64.7) continue;
   const c = chordAt(t), tones = [c[0] + 12, c[1] + 12, c[2] + 12, c[0] + 24];
   const f = mtof(tones[ORDER[step % 8]]), dt = f / SR, flt = svf();
-  const amp = (t < 14 ? 0.35 : t < 22 ? 0.55 : t < 49 ? 0.75 : t < 81 ? 0.9 : 0.9 * (85 - t) / 4) * (step % 4 === 0 ? 1 : 0.75);
+  const amp = (t < 10.5 ? 0.35 : t < 15.8 ? 0.55 : t < 45.2 ? 0.75 : t < 84 ? 0.9 : 0.9 * (88 - t) / 4) * (step % 4 === 0 ? 1 : 0.75);
   let p = 0;
   for (let i = at(t), k = 0; k < at(0.3) && i < N; i++, k++) {
     const d = k / SR;
@@ -172,23 +172,23 @@ function whoosh(tc, amp = 1) {
     fx[i] += flt(noise(), 700 + 4000 * u, 1.4).bp * u * u * 0.22 * amp;
   }
 }
-// The drop: a falling tone as the line slides from #3 to #47.
+// A falling tone under the end of the opening question.
 {
   let ph = 0;
-  for (let i = at(5.0), k = 0; k < at(1.5); i++, k++) {
+  for (let i = at(3.4), k = 0; k < at(1.5); i++, k++) {
     const d = k / SR;
     ph += (880 * Math.pow(110 / 880, Math.min(1, d / 1.4))) / SR;
     fx[i] += Math.sin(2 * Math.PI * ph) * Math.min(1, d / 0.02) * (1 - d / 1.5) * 0.12;
   }
 }
-boom(6.5, 0.8);
-riser(8.6, 10); boom(10, 1.1);
-riser(13.0, 14, 0.6);
-for (const t of [22, 34, 44, 68, 76]) whoosh(t);
-whoosh(49); boom(49, 0.7);
-boom(64.15, 1.1);
+riser(4.0, 5.2); boom(5.2, 1.1);
+riser(9.6, 10.5, 0.6); boom(10.5, 0.7);
+for (const t of [25.2, 35.6, 54.7, 70.5, 79]) whoosh(t);
+whoosh(15.8); boom(15.8, 0.8);
+whoosh(45.2); boom(45.2, 0.6);
+boom(64.2, 1.1);
 riser(65.0, 66, 0.7);
-riser(79.2, 81); boom(81, 1.2);
+riser(82.2, 84); boom(84, 1.2);
 
 // ---------- reverb (Freeverb) and ping-pong delay ----------
 function freeverb(input, spread) {

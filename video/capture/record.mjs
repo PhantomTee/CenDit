@@ -1,24 +1,19 @@
-// Records every feature of the running site as its own clip, plus sharp 2x stills, for the promo video.
-// Usage: node capture/record.mjs [baseUrl]   (default http://localhost:3000)
+// Records each Pegasus tool on the running site as its own clip, plus the share cards, for the promo film.
+// Usage: node capture/record.mjs [baseUrl]   (default http://localhost:3000)   --only=02,04 records chosen clips.
 // Drives the installed Chrome through playwright-core; no browser is downloaded. Frames come from
 // Chrome's own screencast and are encoded to 30 fps H.264 with the system ffmpeg.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
-// --stills-only skips the clips; stills that already exist are kept.
-const STILLS_ONLY = process.argv.includes("--stills-only");
-// --only=01,03 records just the clips whose names start with those prefixes.
 const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") ?? null;
-const pick = (list) => (ONLY ? list.filter((s) => ONLY.some((p) => s.name.startsWith(p))) : list);
 const BASE = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "http://localhost:3000";
 const OUT = new URL("./out/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const CLIPS = join(OUT, "clips");
 const STILLS = join(OUT, "stills");
 mkdirSync(CLIPS, { recursive: true });
 mkdirSync(STILLS, { recursive: true });
-import { writeFileSync } from "node:fs";
 
 /* What to film, read from the site's own API so the same script works on sample and live data. */
 async function api(path) {
@@ -27,238 +22,151 @@ async function api(path) {
   if (!j.ok) throw new Error(`${path}: ${JSON.stringify(j.error ?? j).slice(0, 200)}`);
   return j;
 }
-const lb = await api("/api/leaderboard?window=30D");
-const map = await api("/api/map?window=30D");
-const rows = lb.data.rows;
-const fall = [...rows].sort((a, b) => b.auditedRank - b.headlineRank - (a.auditedRank - a.headlineRank))[0];
-const held = new Map();
-for (const l of map.data.links) held.set(l.traderId, (held.get(l.traderId) ?? 0) + l.long + l.short);
-const bigId = [...held.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-const slug = (a) => (/^[A-Za-z0-9._-]+$/.test(a.symbol) ? a.symbol : String(a.id));
-const splitAsset = map.data.assets.find((a) => a.split) ?? map.data.assets[0];
-const topAsset = map.data.assets.find((a) => a.id !== splitAsset?.id) ?? map.data.assets[0];
-const query = (rows[0]?.identity.handle ?? rows[0]?.identity.name ?? "a").slice(0, 3);
-writeFileSync(join(OUT, "data.json"), JSON.stringify({ capturedAt: new Date().toISOString(), base: BASE, leaderboard: lb, map }, null, 1));
-console.log(`source ${lb.freshness.source}: receipt ${fall?.identity.name}, bubble ${bigId}, split ${splitAsset?.symbol}, second ${topAsset?.symbol}, search "${query}"`);
+const HOLDINGS = "BTC SOL NVDA HYPE";
+const recap = await api("/api/recap");
+const portfolio = await api(`/api/portfolio?h=${HOLDINGS.split(" ").join(",")}`);
+const backtest = await api("/api/backtest");
+const play = await api("/api/play");
+const talk = await api("/api/talk");
+const picks = await api("/api/wrapped");
+
+// Wrapped: among the most active traders, the one with the best win rate over at least 20 scored calls.
+let wrapped = null;
+for (const t of picks.data.slice(0, 10)) {
+  const w = await api(`/api/wrapped/${t.id}`).catch(() => null);
+  if (!w || w.data.facts.calls < 20 || w.data.facts.winRatePct === null) continue;
+  if (!wrapped || w.data.facts.winRatePct > wrapped.data.facts.winRatePct) wrapped = w;
+}
+// Check a Post: a post from today's game round (old enough for its returns to be known), else the newest in the recap.
+let check = null;
+for (const url of [...play.data.calls.map((c) => c.url), ...recap.data.latest.map((e) => e.url)]) {
+  if (!url) continue;
+  const c = await api(`/api/check?url=${encodeURIComponent(url)}`).catch(() => null);
+  if (c?.data.status === "trade" && c.data.trades.some((t) => t.returns["7D"] !== null)) {
+    check = c;
+    break;
+  }
+}
+writeFileSync(join(OUT, "data.json"), JSON.stringify({ capturedAt: new Date().toISOString(), base: BASE, holdings: HOLDINGS, recap, portfolio, backtest, play, talk, wrapped, check }, null, 1));
+console.log(`source ${recap.freshness.source}: wrapped ${wrapped?.data.trader.name}, post ${check?.data.url ?? "none"}`);
 
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const DESKTOP = { width: 1920, height: 1080 };
-const PHONE = { width: 390, height: 844 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function scroll(page, dy, steps = 30, pause = 16) {
+async function scroll(page, dy, steps = 40, pause = 18) {
   for (let i = 0; i < steps; i++) {
     await page.mouse.wheel(0, dy / steps);
     await wait(pause);
   }
 }
-
-async function toTop(page, selector, offset = 80) {
-  await page.evaluate(
-    ([s, o]) => {
-      const el = document.querySelector(s);
-      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - o, behavior: "smooth" });
-    },
-    [selector, offset],
-  );
-  await wait(900);
-}
-
-async function center(page, locator) {
+async function glideClick(page, locator, steps = 24) {
   const box = await locator.boundingBox();
-  return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+  if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps });
+  await wait(250);
+  await locator.click();
 }
-
-async function glideTo(page, locator, steps = 28) {
-  const p = await center(page, locator);
-  if (p) await page.mouse.move(p.x, p.y, { steps });
-  return p;
-}
-
-/** A bubble's screen point by trader id, read from the map's own SVG. */
-async function bubble(page, id) {
-  return page.evaluate((n) => {
-    const tip = document.querySelector(`.bm-node[data-id="${n}"]`);
-    const c = tip?.querySelector("circle:not([fill='none'])");
-    if (!c) return null;
-    const r = c.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  }, id);
+async function typeInto(page, selector, text) {
+  const input = page.locator(selector);
+  await glideClick(page, input);
+  await page.keyboard.type(text, { delay: 85 });
+  await wait(400);
 }
 
 const scenes = [
   {
-    name: "01-dashboard",
+    name: "01-home",
     async run(page) {
       await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-      await wait(1800);
-      const chart = page.locator("svg").filter({ has: page.locator("line") }).first();
-      const box = await chart.boundingBox();
-      if (box) {
-        for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-          await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * f, { steps: 18 });
-          await wait(450);
-        }
-      }
-      await page.mouse.move(DESKTOP.width / 2, DESKTOP.height / 2, { steps: 10 });
-      await scroll(page, 900, 45, 20);
-      await wait(800);
-      const headline = page.getByRole("button", { name: "Rank by return" });
-      if (await headline.count()) {
-        await glideTo(page, headline);
-        await headline.click();
-        await wait(1400);
-        const audited = page.getByRole("button", { name: "Rank by trust" });
-        await glideTo(page, audited);
-        await audited.click();
-        await wait(1400);
-      }
-      await scroll(page, 700, 35, 20);
+      await wait(2500);
+      await page.mouse.move(1300, 330, { steps: 30 });
       await wait(1200);
+      await scroll(page, 560, 50, 22);
+      await wait(1800);
     },
-    stills: ["home-top"],
   },
   {
-    name: "02-receipt",
+    name: "02-portfolio",
     async run(page) {
-      await page.goto(`${BASE}/trader/${fall.identity.traderId}`, { waitUntil: "networkidle" });
-      await wait(1800);
-      await scroll(page, 600, 40, 22);
+      await page.goto(`${BASE}/portfolio`, { waitUntil: "networkidle" });
       await wait(900);
-      const preview = page.getByRole("button", { name: "Preview card" });
-      if (await preview.count()) {
-        await glideTo(page, preview);
-        await preview.click();
-        await wait(600);
-        await toTop(page, ".share-preview", 200);
-        await wait(2200);
-      }
-      await scroll(page, 1400, 60, 22);
-      await wait(1000);
-    },
-  },
-  {
-    name: "03-map",
-    async run(page) {
-      await page.goto(`${BASE}/map`, { waitUntil: "networkidle" });
-      await wait(1200);
-      await toTop(page, ".bm", 64);
-      await wait(1200);
-      const eq = await bubble(page, bigId);
-      if (eq) {
-        await page.mouse.move(eq.x, eq.y, { steps: 40 });
-        await wait(1800);
-        await page.mouse.click(eq.x, eq.y);
-        await wait(2400);
-      }
-      const close = page.getByRole("button", { name: "Close trader details" });
-      if (await close.count()) {
-        await glideTo(page, close);
-        await close.click();
-        await wait(600);
-      }
-      const ungroup = page.getByRole("button", { name: "Ungroup clusters" });
-      if (await ungroup.count()) {
-        await glideTo(page, ungroup);
-        await ungroup.click();
-        await wait(1600);
-        await page.getByRole("button", { name: "Group clusters" }).click();
-        await wait(1200);
-      }
-      const chip = page.locator(".bm-chip", { hasText: splitAsset.symbol });
-      if (await chip.count()) {
-        await glideTo(page, chip.first());
-        await chip.first().click();
-        await wait(2600);
-        const share = page.locator(".bm-mini.primary");
-        await glideTo(page, share);
-        await wait(1400);
-      }
-      await page.selectOption("#bm-focus", String(topAsset.id));
+      await typeInto(page, "#holdings", HOLDINGS);
+      await glideClick(page, page.getByRole("button", { name: "Check my portfolio" }));
+      await page.locator(".holding").first().waitFor({ timeout: 90000 });
+      await wait(2600);
+      await scroll(page, 420, 45, 22);
       await wait(2600);
     },
-    stills: ["map-all"],
   },
   {
-    name: "04-split-card",
+    name: "03-backtest",
     async run(page) {
-      await page.goto(`${BASE}/map/${slug(splitAsset)}/opengraph-image`, { waitUntil: "networkidle" });
-      await wait(2500);
+      await page.goto(`${BASE}/backtest`, { waitUntil: "networkidle" });
+      await page.locator(".verdict").first().waitFor({ timeout: 120000 });
+      await wait(2600);
+      await scroll(page, 380, 45, 22);
+      await wait(3200);
     },
   },
   {
-    name: "05-find-a-trader",
+    name: "04-check",
     async run(page) {
-      await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-      await wait(1200);
-      await page.keyboard.press("Control+k");
-      await wait(700);
-      await page.keyboard.type(query, { delay: 180 });
-      // Live search can take a moment on a cold start; wait until results are on screen.
-      await page.waitForSelector('[role="option"]', { timeout: 12000 }).catch(() => {});
-      await wait(1600);
-      await page.keyboard.press("ArrowDown");
-      await wait(500);
-      await page.keyboard.press("ArrowDown");
-      await wait(900);
-      await page.keyboard.press("Escape");
-      await wait(400);
-    },
-  },
-  ...["theses", "signals", "simulator", "compare", "watchlist", "search", "methodology"].map((p, i) => ({
-    name: `${String(i + 6).padStart(2, "0")}-${p}`,
-    async run(page) {
-      await page.goto(`${BASE}/${p}`, { waitUntil: "networkidle" });
-      await wait(2000);
-      await scroll(page, 900, 50, 22);
-      await wait(1200);
-    },
-  })),
-  {
-    name: "13-sidebar-and-theme",
-    async run(page) {
-      await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-      await wait(1000);
-      await page.mouse.move(28, 300, { steps: 25 });
-      await wait(1400);
-      const appearance = page.locator(".rail [data-menu-trigger]");
-      await glideTo(page, appearance, 18);
-      await appearance.click();
-      await wait(700);
-      const light = page.getByRole("button", { name: "Light" });
-      await glideTo(page, light, 16);
-      await light.click();
-      await wait(1800);
-      const dark = page.getByRole("button", { name: "Dark" });
-      await glideTo(page, dark, 16);
-      await dark.click();
-      await wait(1500);
-      await page.keyboard.press("Escape");
-      await page.mouse.move(900, 500, { steps: 20 });
+      if (!check) throw new Error("no post with a trade in the last 24 hours");
+      await page.goto(`${BASE}/check`, { waitUntil: "networkidle" });
       await wait(800);
-    },
-  },
-];
-
-const phoneScenes = [
-  {
-    name: "14-phone-map",
-    async run(page) {
-      await page.goto(`${BASE}/map`, { waitUntil: "networkidle" });
-      await wait(1200);
-      await toTop(page, ".bm", 56);
-      await wait(1500);
-      await scroll(page, 500, 30, 25);
-      await wait(1200);
+      const input = page.locator("#post");
+      await glideClick(page, input);
+      await input.fill(check.data.url);
+      await wait(600);
+      await glideClick(page, page.getByRole("button", { name: "Check this post" }));
+      await page.locator(".verdict").first().waitFor({ timeout: 90000 });
+      await wait(3200);
+      await scroll(page, 300, 40, 22);
+      await wait(2200);
     },
   },
   {
-    name: "15-phone-home",
+    name: "05-wrapped",
     async run(page) {
-      await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-      await wait(1500);
-      await scroll(page, 1200, 60, 25);
+      await page.goto(`${BASE}/wrapped/${wrapped.data.trader.id}`, { waitUntil: "networkidle" });
+      await page.locator(".persona").waitFor({ timeout: 90000 });
+      await wait(2400);
+      await scroll(page, 520, 60, 24);
+      await wait(2400);
+    },
+  },
+  {
+    name: "06-play",
+    async run(page) {
+      await page.goto(`${BASE}/play`, { waitUntil: "networkidle" });
+      await page.locator(".game .choices").waitFor({ timeout: 90000 });
+      for (const choice of ["Follow", "Fade", "Follow"]) {
+        await wait(1500);
+        await glideClick(page, page.getByRole("button", { name: choice, exact: true }));
+        await wait(2400);
+        await glideClick(page, page.getByRole("button", { name: "Next call" }));
+      }
       await wait(1200);
+    },
+  },
+  {
+    name: "07-recap",
+    async run(page) {
+      await page.goto(`${BASE}/recap`, { waitUntil: "networkidle" });
+      await page.locator(".tiles").waitFor({ timeout: 90000 });
+      await wait(2600);
+      await scroll(page, 360, 45, 22);
+      await wait(2200);
+    },
+  },
+  {
+    name: "08-talk",
+    async run(page) {
+      await page.goto(`${BASE}/talk`, { waitUntil: "networkidle" });
+      await page.locator(".verdict, .state").first().waitFor({ timeout: 120000 });
+      await wait(2600);
+      await scroll(page, 300, 40, 22);
+      await wait(2000);
     },
   },
 ];
@@ -295,12 +203,15 @@ async function startCapture(page, size) {
   };
 }
 
-async function record(browser, list, opts, capSize) {
+async function record(browser, list) {
   for (const s of list) {
-    const ctx = await browser.newContext(opts);
-    await ctx.addInitScript(() => localStorage.setItem("ca-theme", "dark"));
+    const ctx = await browser.newContext({ viewport: DESKTOP });
+    await ctx.addInitScript(() => {
+      localStorage.setItem("ca-theme", "dark");
+      for (const k of Object.keys(localStorage)) if (k.startsWith("pegasus-play")) localStorage.removeItem(k);
+    });
     const page = await ctx.newPage();
-    const stop = await startCapture(page, capSize);
+    const stop = await startCapture(page, DESKTOP);
     try {
       await s.run(page);
     } catch (e) {
@@ -312,49 +223,21 @@ async function record(browser, list, opts, capSize) {
   }
 }
 
-async function stills(browser) {
-  const shots = [
-    ["home-dark", "/", "dark", null],
-    ["home-light", "/", "light", null],
-    ["map-dark", "/map", "dark", ".bm"],
-    ["map-light", "/map", "light", ".bm"],
-    ["map-split", `/map/${slug(splitAsset)}`, "dark", ".bm"],
-    ["map-asset", `/map/${slug(topAsset)}`, "dark", ".bm"],
-    ["receipt", `/trader/${fall.identity.traderId}`, "dark", null],
-    ["theses", "/theses", "dark", null],
-    ["signals", "/signals", "dark", null],
-    ["simulator", "/simulator", "dark", null],
-    ["compare", "/compare", "dark", null],
-    ["methodology", "/methodology", "dark", null],
+/** The share cards, saved as the PNGs the site serves. */
+async function cards() {
+  const list = [
+    ["card-wrapped", `/api/card/wrapped?id=${wrapped.data.trader.id}`],
+    ["card-portfolio", `/api/card/portfolio?h=${HOLDINGS.split(" ").join(",")}`],
+    ["card-recap", "/api/card/recap"],
   ];
-  const ctx = await browser.newContext({ viewport: DESKTOP, deviceScaleFactor: 2 });
-  for (const [name, path, theme, sel] of shots) {
-    if (existsSync(join(STILLS, `${name}.png`))) continue;
-    const page = await ctx.newPage();
-    await page.addInitScript((t) => localStorage.setItem("ca-theme", t), theme);
-    await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
-    await wait(1500);
-    if (sel) await toTop(page, sel, 64);
-    await page.screenshot({ path: join(STILLS, `${name}.png`) });
-    await page.close();
+  for (const [name, path] of list) {
+    const r = await fetch(`${BASE}${path}`);
+    writeFileSync(join(STILLS, `${name}.png`), Buffer.from(await r.arrayBuffer()));
   }
-  const cards = [
-    ["card-split", `/map/${slug(splitAsset)}/opengraph-image`],
-    ["card-trader", `/trader/${fall.identity.traderId}/opengraph-image`],
-  ];
-  for (const [name, path] of cards) {
-    if (existsSync(join(STILLS, `${name}.png`))) continue;
-    const page = await ctx.newPage();
-    await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
-    await page.locator("img").screenshot({ path: join(STILLS, `${name}.png`) }).catch(() => page.screenshot({ path: join(STILLS, `${name}.png`) }));
-    await page.close();
-  }
-  await ctx.close();
-  console.log("stills done");
+  console.log("cards done");
 }
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
-if (!STILLS_ONLY) await record(browser, pick(scenes), { viewport: DESKTOP }, DESKTOP);
-if (!STILLS_ONLY) await record(browser, pick(phoneScenes), { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, { width: 1080, height: 2340 });
-await stills(browser);
+await record(browser, ONLY ? scenes.filter((s) => ONLY.some((p) => s.name.startsWith(p))) : scenes);
 await browser.close();
+await cards();

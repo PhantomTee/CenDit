@@ -1,87 +1,77 @@
 import { staticFile } from "remotion";
-import { clusterTraders, splitHeadline } from "../../src/lib/positionMap";
-import type { MapAsset, MapLink, MapTrader } from "../../src/lib/data/types";
 
-/** Plain names for the audit's downgrade reasons, the same wording as the dashboard. */
-export const REASON_LABEL: Record<string, string> = {
-  small_sample: "Too few scored calls",
-  low_coverage: "Most calls never scored",
-  outlier_dependence: "A few big wins carry it",
-  one_direction: "Only ever long or short",
-  single_asset: "One asset carries it",
-  negative_median: "Typical call loses",
-  window_contradiction: "Windows disagree",
-  evidence_weak: "Weak source evidence",
-  low_win_rate: "Low win rate",
-  negative_sharpe: "Gains do not cover swings",
-};
-
-type Row = {
-  identity: { traderId: number; name: string; handle: string | null };
-  audit: { score: number; band: "Pass" | "Caution" | "Fail" };
-  verdict: { reasons: string[] };
-  headlineRank: number;
-  auditedRank: number;
-  headlineValue: number;
-};
-
+/** Everything the film says, read from the live capture in capture/out/data.json. */
 export type Film = {
   capturedAt: string;
   live: boolean;
-  window: string;
-  n: number;
-  pass: number;
-  board: { rank: number; trust: number; name: string; ret: number; id: number }[];
-  fall: { id: number; name: string; rank: number; trust: number; score: number; band: string; reasons: string[] };
-  reasons: { label: string; count: number }[];
-  map: { traders: MapTrader[]; assets: MapAsset[]; links: MapLink[]; positions: number };
-  biggestCluster: { size: number; share: number };
-  split: { asset: MapAsset; headline: string } | null;
+  holdings: { symbol: string; long: number; short: number }[];
+  portfolioLine: string;
+  backtest: {
+    top: number;
+    picked: { calls: number; pnl: number; win: number };
+    active: { calls: number; pnl: number; win: number };
+    pickedCurve: number[];
+    activeCurve: number[];
+  };
+  check: { trader: string; platform: string; text: string; trades: { type: string; direction: string; symbol: string; r7: number | null }[] };
+  wrapped: { name: string; persona: string; calls: number; win: number; best: { symbol: string; ret: number; direction: string } };
+  play: { symbol: string; direction: string; ret: number }[];
+  recap: { events: number; traders: number; longShare: number };
+  talk: { views: number; followed: number; pct: number };
 };
+
+type Stats = { calls: number; totalPnl: number; winRatePct: number };
+const stats = (s: Stats) => ({ calls: s.calls, pnl: s.totalPnl, win: s.winRatePct });
 
 export async function loadFilm(): Promise<Film> {
   const raw = await fetch(staticFile("data.json")).then((r) => r.json());
-  const lb = raw.leaderboard;
-  const rows: Row[] = lb.data.rows;
-  const byReturn = [...rows].sort((a, b) => a.headlineRank - b.headlineRank);
-  const fall = [...rows].sort((a, b) => b.auditedRank - b.headlineRank - (a.auditedRank - a.headlineRank))[0];
-
-  const counts = new Map<string, number>();
-  for (const r of rows) for (const c of r.verdict.reasons) counts.set(c, (counts.get(c) ?? 0) + 1);
-  const reasons = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([code, count]) => ({ label: REASON_LABEL[code] ?? code, count }));
-
-  const m = raw.map.data;
-  const traders: MapTrader[] = m.traders.filter((t: MapTrader) => t.openPositions > 0);
-  const { clusters } = clusterTraders(m.links, traders.map((t) => t.traderId));
-  const total = traders.reduce((s, t) => s + t.openPositions, 0);
-  const size = (id: number) => traders.find((t) => t.traderId === id)?.openPositions ?? 0;
-  const big = clusters[0];
-  const splitAsset: MapAsset | undefined = m.assets.find((a: MapAsset) => a.split);
-
-  // Show the list down to the faller's own row, so the drop starts from where they really sit.
-  const shown = Math.min(Math.max(10, fall.headlineRank), 12);
+  const b = raw.backtest.data;
+  const c = raw.check.data;
+  const w = raw.wrapped.data;
+  const t = raw.talk.data;
   return {
     capturedAt: raw.capturedAt,
-    live: lb.freshness?.source === "live",
-    window: lb.data.window,
-    n: rows.length,
-    pass: rows.filter((r) => r.audit.band === "Pass").length,
-    board: byReturn.slice(0, shown).map((r) => ({ rank: r.headlineRank, trust: r.auditedRank, name: r.identity.name, ret: r.headlineValue, id: r.identity.traderId })),
-    fall: {
-      id: fall.identity.traderId,
-      name: fall.identity.name,
-      rank: fall.headlineRank,
-      trust: fall.auditedRank,
-      score: fall.audit.score,
-      band: fall.audit.band,
-      reasons: fall.verdict.reasons.map((c) => REASON_LABEL[c] ?? c),
+    live: raw.recap.freshness?.source === "live",
+    holdings: raw.portfolio.data.holdings.map((h: { asset: { symbol: string }; longTraders: number; shortTraders: number }) => ({
+      symbol: h.asset.symbol,
+      long: h.longTraders,
+      short: h.shortTraders,
+    })),
+    portfolioLine: raw.portfolio.data.summary,
+    backtest: {
+      top: b.params.top,
+      picked: stats(b.cohort.stats),
+      active: stats(b.rest.stats),
+      pickedCurve: b.cohort.curve.map((p: { pnl: number }) => p.pnl),
+      activeCurve: b.rest.curve.map((p: { pnl: number }) => p.pnl),
     },
-    reasons,
-    map: { traders, assets: m.assets, links: m.links, positions: total },
-    biggestCluster: big ? { size: big.members.length, share: big.members.reduce((s, id) => s + size(id), 0) / Math.max(1, total) } : { size: 0, share: 0 },
-    split: splitAsset ? { asset: splitAsset, headline: splitHeadline(splitAsset) } : null,
+    check: {
+      trader: c.trader.name,
+      platform: String(c.platform).toLowerCase() === "telegram" ? "Telegram" : "X",
+      text: c.message.text,
+      trades: c.trades.map((x: { type: string; direction: string; asset: { symbol: string }; returns: Record<string, number | null> }) => ({
+        type: x.type,
+        direction: x.direction,
+        symbol: x.asset.symbol,
+        r7: x.returns["7D"],
+      })),
+    },
+    wrapped: {
+      name: w.trader.name,
+      persona: w.facts.persona.name,
+      calls: w.facts.calls,
+      win: w.facts.winRatePct,
+      best: { symbol: w.facts.best.symbol, ret: w.facts.best.ret, direction: w.facts.best.direction },
+    },
+    play: raw.play.data.calls.slice(0, 3).map((x: { asset: { symbol: string }; direction: string; ret7d: number }) => ({
+      symbol: x.asset.symbol,
+      direction: x.direction,
+      ret: x.ret7d,
+    })),
+    recap: { events: raw.recap.data.events, traders: raw.recap.data.traders, longShare: raw.recap.data.longShare },
+    talk: { views: t.views, followed: t.followed, pct: t.followPct },
   };
 }
+
+export const usd = (v: number) => `${v < 0 ? "-" : "+"}$${Math.abs(Math.round(v)).toLocaleString("en-US")}`;
+export const pct = (v: number, d = 1) => `${v >= 0 ? "+" : ""}${v.toFixed(d)}%`;

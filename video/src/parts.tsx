@@ -125,12 +125,17 @@ export function Slab({
   );
 }
 
-/** The brand mark: the headline bar and the shorter audited bar beside it. */
-export function Mark({ size = 120, grow = 1 }: { size?: number; grow?: number }) {
+/** The Pegasus mark: three slanted bars, the same paths as the site. grow 0 to 1 raises them from the baseline. */
+export function Mark({ size = 120, grow = 1 }: { size?: number; grow?: number | [number, number, number] }) {
+  const g = Array.isArray(grow) ? grow : [grow, grow, grow];
+  const bar = (d: string, fill: string, k: number, opacity = 1) => (
+    <path d={d} fill={fill} opacity={opacity} style={{ transformBox: "fill-box", transformOrigin: "50% 100%", transform: `scaleY(${k})` }} />
+  );
   return (
     <svg width={size} height={size} viewBox="0 0 20 20">
-      <rect x="2" y={2 + 16 * (1 - grow)} width="6" height={16 * grow} rx="1.5" fill={C.signal} />
-      <rect x="12" y={9 + 9 * (1 - grow)} width="6" height={9 * grow} rx="1.5" fill={C.pass} />
+      {bar("M2 18L6 6h3.4L5.4 18z", C.signal, g[0])}
+      {bar("M7.4 18L11.4 2h3.4l-4 16z", C.signal, g[1], 0.75)}
+      {bar("M12.8 18l2.6-9H19l-2.6 9z", C.long, g[2])}
     </svg>
   );
 }

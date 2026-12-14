@@ -1,76 +1,64 @@
-# CenDit promo: storyboard and motion plan
+# Pegasus demo film: storyboard
 
-A 90 second launch film for Centaur Audit, cut like a product launch rather than a screen tour.
-Real footage of the live site sits inside motion graphics that are drawn in code from the same live data,
-so every number on screen is a real Centaur number on the day it was rendered.
+A 90 second film of Pegasus, made from the live site and Centaur's live data on the day it was captured.
+It comes in two cuts with the same shots, narration, music and numbers. Only the motion differs.
 
-- Format: 1920 x 1080 at 60 fps, H.264. A 9:16 cut of 30 to 40 seconds for X and Shorts follows from the same scenes.
-- Tool: [Remotion](https://www.remotion.dev) (video written in React). Scenes are components, the data is `capture/out/data.json`,
-  footage is `capture/out/clips/*.mp4` and `capture/out/stills/*.png` at 2x. Free for individuals; check their licence page before any commercial use.
-- Sound: one music bed at about 100 to 110 BPM. Every cut and pop lands on a beat. Light sound design: ticks for numbers, soft whooshes for camera moves.
-- Words: on-screen type only, no voiceover. Every line is short enough to read at a glance.
+- **Plain** (`Plain` composition): the house style from the first film. Footage on a tilted slab,
+  captions that rise word by word, a soft fade on every cut.
+- **Motion** (`Motion` composition): the same film built by following Remotion's own agent skill,
+  `remotion-best-practices` from [remotion-dev/skills](https://github.com/remotion-dev/skills).
 
-## Visual language
+Both are 1920 x 1080 at 60 fps, H.264 with AAC audio.
 
-Taken from the product, so the film looks like CenDit and nothing else.
+## What the skill changed
 
-| Token | Value | Use |
-|---|---|---|
-| Ink | `#111214` | Every background. Matte, no gradients except the map's soft vignette |
-| Slab | `#191a1d` | Cards and device frames |
-| Text | `#ecedef` | Type |
-| Quiet | `#92969e` | Secondary type, rules |
-| Long | `#2bd48b` | Only for long, rising and Pass |
-| Short | `#ff5a5f` | Only for short, falling and Fail |
-| Signal | `#5b9bff` | The brand bar, the cursor, focus |
+| Skill rule | What it did to the Motion cut |
+|---|---|
+| Multi-scene videos use `TransitionSeries` | Each cut is a slide, wipe or fade, and each transition's overlap is added back to the scene before it, so every scene still starts on its narration line |
+| Light leaks as overlays on a cut | Two cuts (into the Pegasus reveal and into the end card) get a `lightLeak()` from `@remotion/effects`, screen-blended at low strength |
+| `interpolate()` with `Easing.spring({damping: 200})` | Every entrance and camera push runs on a damped spring |
+| `scale` and `translate` properties, `output: "perceptual-scale"` | Footage pushes in on the part that matters without the zoom feeling slow at the end |
+| `<Video>` from `@remotion/media` | The live captures play through it, trimmed to where each result appears |
+| Text highlights from `@remotion/rough-notation` | Hand-drawn underline, highlight and circle marks on the key numbers |
+| Video layout: one thing to notice per scene, large type, a safe area | Headlines of 120 px and up, support text of 44 px and up, 140 px side margins |
 
-- Type: Geist for words, JetBrains Mono with tabular figures for every number. Numbers never jiggle while they count.
-- One signature move: **the drop**. A row on a ranked list detaches and falls along a slope to its rank by trust. It opens the film,
-  it is the transition into the dashboard, and it closes the film. Everything else stays calm around it.
-- Camera: footage sits on a slab with a 1 px rule, tilted in 3D (about 14 degrees on X), and settles flat as it is read. Moves ease out
-  (cubic 0.16, 1, 0.3, 1), never linear. Nothing bounces except the map's bubbles, which use real spring physics.
-- Cursor: a drawn cursor, not the recorded one, so it glides on curves and clicks with a small ring.
-- Colour rule: green and red appear only when the data says long or short. Nothing is coloured for decoration.
+The Motion cut also draws some data as graphics: the two backtest curves, the long and short bars for each
+holding, three Follow or Fade cards that flip to their 7-day result, and a grid of 2,000 dots with the
+views that became trades lit up.
 
 ## Shot list
 
-Times are at 60 fps. Copy in quotes is the on-screen text, built from live data where marked {like this}.
+| Time (s) | Shot | Narration | On screen |
+|---|---|---|---|
+| 0 to 5.2 | Hook | You follow traders on X and Telegram. Do you know what they actually did? | The question in large type |
+| 5.2 to 10.5 | Brand | This is Pegasus. Seven tools on Centaur's record of real trades. | Mark and name |
+| 10.5 to 15.8 | Home | Centaur turns public calls into tracked trades. Pegasus puts that record to work. | Home page and the seven tools |
+| 15.8 to 25.2 | Portfolio Check | Start with what you hold. On Bitcoin, 91 tracked traders are long, and 22 are short. | BTC SOL NVDA HYPE typed in, then the result |
+| 25.2 to 35.6 | Copy Backtest | Backtest copying the top ten by win rate: plus seven dollars over 26 calls. The fifty most active: minus 3,600. | Headline, then the two curves |
+| 35.6 to 45.2 | Check a Post | Paste a post. Pegasus shows the trades Centaur read from it, and how each one moved. | A Telegram post and its six trades |
+| 45.2 to 54.7 | Trader Wrapped | Trader Wrapped sums up a year. 112 calls, 62 percent won. | Persona, calls, win rate |
+| 54.7 to 64.2 | Follow or Fade | A daily game. Ten real calls, the trader hidden. Did it make money in a week? | Calls and their 7-day moves |
+| 64.2 to 70.5 | Daily Recap | 93 trades from 39 traders in the past day. | Counts for the last 24 hours |
+| 70.5 to 79 | Talk vs Trade | Of the last 2,000 opinions traders posted, 177 became a trade within a week. | The share that followed through |
+| 79 to 84 | Cards | Every answer is a card you can share. | The Wrapped, Portfolio and Recap cards |
+| 84 to 90 | End | Pegasus. See what the traders you follow actually did. Not financial advice. | Name, line, cendit.vercel.app |
 
-| # | Time | Picture | Motion | Type |
-|---|---|---|---|---|
-| 1 | 0:00 to 0:05 | Black. A leaderboard of the top 10 by return assembles row by row in mono type: rank, name, return | Rows type in on ticks, 80 ms apart. Returns count up | "The leaderboard says copy {headline #1}." |
-| 2 | 0:05 to 0:10 | The biggest faller's row lifts out of the list | **The drop**: the row slides down a slope line to its rank by trust, the line drawing in red behind it. The rest of the list dims | "The audit says {#3 to #33}." |
-| 3 | 0:10 to 0:14 | The slope line straightens into the brand's two bars | Line morphs into the mark, title wipes on | "CenDit. Centaur Audit." then "Do not copy the headline. Audit the trader." |
-| 4 | 0:14 to 0:22 | Three reasons a record misleads, from real downgrade counts | Each reason is a word that snaps in with its count: "Too few scored calls x{n}", "One lucky win x{n}", "Only ever long x{n}". Bars grow under each | "Returns are loud. Records are quiet." |
-| 5 | 0:22 to 0:34 | **Dashboard** footage (clip 01) on a tilted slab | Slab flies in and settles flat. Camera pushes onto the five tiles as their numbers count, then onto the slope chart as one line lights | "{N} traders re-scored out of 100." / "{x} of {N} pass." |
-| 6 | 0:34 to 0:44 | **Audit receipt** of the biggest faller (clip 02) | Page scrolls under a fixed frame. Each downgrade reason is pulled out of the page into its own floating label | "Every downgrade has a receipt." |
-| 7 | 0:44 to 0:49 | **Audit Card** (still `card-trader.png`) | The card lifts out of the receipt, flips 180 degrees, lands in a plain social post frame | "One click. A card for X and Telegram." |
-| 8 | 0:49 to 1:04 | **Position Map**, drawn natively from live map data, not footage | Bubbles burst from the centre on springs and settle into the real layout. Cluster lines draw on. Camera dollies through the biggest cluster. Then the map filters to {split asset}: bubbles part into a long camp and a short camp | "Where the top traders hold right now." then "On {SOL}, traders who pass the audit are {short}. The rest are {long}." |
-| 9 | 1:04 to 1:08 | **Split card** (still `card-split.png`) | Card slams in from the camps, with a short shake on the beat | "Share any asset's split." |
-| 10 | 1:08 to 1:16 | **Everything else** as a wall: Find a trader (clip 05), Theses, Signals, Simulator, Compare, Watchlist, Methodology | Six screens fly into a 3 x 2 bento wall, each playing its own clip; the palette screen takes the centre as letters type | "Find any trader Centaur tracks. Ctrl K." |
-| 11 | 1:16 to 1:21 | **Light and dark**, and **phone** | A diagonal wipe flips the whole wall from dark to light and back. A phone frame rises with the map (clip 14) | "Light. Dark. Pocket." |
-| 12 | 1:21 to 1:30 | End card | The drop one last time: a row falls and lands as the URL | "Do not copy the headline. Audit the trader." / "cendit.vercel.app" / "Built on live Centaur data. Not financial advice." |
-
-## What makes it land
-
-- **Real numbers in the type.** Shots 1, 2, 4, 5 and 8 read `data.json`, so the film quotes the live leaderboard the day it is rendered.
-  Re-render on submission day and every number is current.
-- **The map is redrawn, not recorded.** The bubble scene is rendered as vectors from the same data and the same cluster rule, so it stays
-  razor sharp at any zoom and the camera can fly through it.
-- **One idea, repeated.** The drop opens, transitions and closes the film. Motion designers will read it as a system, not a set of effects.
-- **Restraint.** One accent per shot, matte black, no glows, no lens flares, no stock transitions.
+The numbers above are from the capture of 14 Dec 2026. A new capture changes them on screen. The narration
+text in `src/narration.json` is written by hand, so check it against `capture/out/data.json` after recapturing.
 
 ## Honesty rules for the film
 
-- Only live data. The final render waits until the site shows `Live Centaur data`; the sample-data footage in `capture/out` is reference only.
-- Audit Scores, verdicts and clusters are called Centaur Audit computations wherever the film explains them.
-- No claim of returns, advice or a complete trading record. The end card says "Not financial advice."
-- The social post frame is a plain neutral frame. No X or Telegram logos or interface copies.
+- Live data only. If the capture comes back as sample data, do not publish the film.
+- Backtest figures are said as a backtest, never as returns someone made.
+- No X or Telegram logos; posts appear in a neutral frame.
+- The end card says "Not financial advice".
 
-## Production steps
+## Make it
 
-1. Key live in Vercel, redeploy, then `npm run capture -- https://cendit.vercel.app` re-records every clip, still and `data.json` from live data.
-2. Scaffold Remotion in `video/`, build shared parts first: slab frame, cursor, counters, the drop, type styles.
-3. Build shots in order, rendering stills to check each one before moving on.
-4. Music and sound design last, cut to the beat grid.
-5. Render 16:9, then the 9:16 cut, and review both at full size.
+From `video/`, with the site running or deployed:
+
+1. `node capture/record.mjs https://cendit.vercel.app` records the clips, cards and `data.json` into `capture/out/`.
+2. `node scripts/voice.mjs` voices the narration with edge-tts (set `EDGE_TTS` to its path if it is not on PATH).
+3. `node scripts/score.mjs` writes the music.
+4. `npx remotion render src/index.ts Plain out/pegasus-plain.mp4 --public-dir=capture/out`
+5. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`

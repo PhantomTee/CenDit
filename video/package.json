@@ -13,8 +13,12 @@
   },
   "dependencies": {
     "@remotion/cli": "4.0.549",
+    "@remotion/effects": "4.0.549",
     "@remotion/google-fonts": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "@remotion/rough-notation": "4.0.549",
     "@remotion/shapes": "4.0.549",
+    "@remotion/transitions": "4.0.549",
     "d3-force": "3.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
