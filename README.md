@@ -220,16 +220,25 @@ Check the key is not exposed:
 
 ## 11. Demo script, 90 seconds
 
-The numbers below are from **sample mode** and must be replaced with live numbers on recording day. If live data is unavailable, say "sample data" on camera and in the post.
+The numbers below are from **live Centaur data on 14 December 2026**. The leaderboard moves, so check them again on recording day. If live data is unavailable, say "sample data" on camera and in the post.
 
 | Time | Say | Click |
 |---|---|---|
-| 0 to 8 s | "This trader is number 5 on Centaur's 30-day leaderboard. Would you copy them?" | Home page, 30D, Rank by return selected. Point at the trader |
-| 8 to 25 s | "Switch to rank by trust. They fall to number 31. Open the receipt: 8 scored calls, 42 percent coverage, a negative median while the average is positive, and almost every call is long. Fail, with every reason and the original posts linked." | Click Rank by trust, point at the "Biggest fall" line, open the receipt, point at the verdict and an Original post link. In sample mode this is Headline Hunter, the Section 6 worked example |
+| 0 to 8 s | "realizedpnl is number 3 on Centaur's 30-day leaderboard by return. Would you copy them?" | Home page, 30D, Rank by return selected. Point at the trader |
+| 8 to 25 s | "Switch to rank by trust. They fall to number 47. Open the receipt: a few big wins carry the record, and the typical 30-day call lost 6.1 percent. Caution, 48.5 of 100, with every reason and the original posts linked." | Click Rank by trust, point at the "Biggest fall" line, open the receipt, point at the verdict and an Original post link. In sample mode the faller is Headline Hunter, the Section 6 worked example |
 | 25 to 45 s | "Every receipt is one click from your timeline. This is the Audit Card that appears when the link is posted on X." | Click Preview card, then Share on X and show the prefilled post (do not post in the recording unless you mean to) |
-| 45 to 65 s | "Where is the audited money right now? Each bubble is a top trader, sized by what they hold open. Same colour means the same bets. On SOL, the traders who pass are short while the rest are long." | Open Position map, hover the biggest cluster, then click SOL under Pass traders on the other side. Click Share on X to show the SOL split card. Then Ctrl K, type a handle, open any trader outside the top 50 |
+| 45 to 65 s | "Where is the audited money right now? Each bubble is a top trader, sized by what they hold open. Same colour means the same bets. On NVDA, the traders who pass are short while the rest are long." | Open Position map, hover the biggest cluster, then click NVDA under Pass traders on the other side. Click Share on X to show the NVDA split card. Then Ctrl K, type a handle, open any trader outside the top 50 |
 | 65 to 80 s | "Now a trader who passes, and a paper copy with fee, slippage and delay on screen, because Centaur gives percentage returns, not size or execution." | Open audited number 1, click Paper copy, show the assumptions box and equity curve |
 | 80 to 90 s | "Live Centaur data: rankings, stats, events, positions, theses and the trader directory. Do not copy the headline. Audit the trader." | Back to the leaderboard. End on the live link |
+
+### Promo film
+
+A 90 second launch film lives in `video/`. It is built with [Remotion](https://www.remotion.dev) from live footage and live data, so every number on screen comes from Centaur on the day it is rendered. The shot list is in [video/STORYBOARD.md](video/STORYBOARD.md).
+
+1. `cd video && npm install`
+2. `npm run capture -- https://cendit.vercel.app` records the clips, stills and `data.json` from the live site into `video/capture/out` (git ignored). `--only=01,03` re-records chosen clips.
+3. `node scripts/frames.mjs 300 2000` renders single frames to check shots; `npx remotion studio src/index.ts` previews the whole film.
+4. `npx remotion render src/index.ts Promo out/cendit-promo.mp4` renders 1920 x 1080 at 60 fps.
 
 ## 12. Attribution
 

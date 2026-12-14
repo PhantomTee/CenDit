@@ -15,7 +15,7 @@ const FIT_W = 1560;
 const FIT_H = 700;
 
 const CAMP_X = 380;
-const CAMP_GROW = 1.6;
+const CAMP_GROW = 1.35;
 
 type Node = SimulationNodeDatum & { id: number; r: number; name: string; band: string; size: number };
 
@@ -62,7 +62,7 @@ function campLayout(film: Film, base: Node[], fit: number) {
     .force("y", forceY(0).strength(0.12))
     .stop();
   for (let i = 0; i < 300; i++) sim.tick();
-  return new Map(nodes.map((n) => [n.id, { x: (n.x ?? 0) / fit, y: (n.y ?? 0) / fit + 110 / fit, side: side.get(n.id)! }]));
+  return new Map(nodes.map((n) => [n.id, { x: (n.x ?? 0) / fit, y: (n.y ?? 0) / fit + 70 / fit, side: side.get(n.id)! }]));
 }
 
 /** Shot 8: the Position Map, redrawn as vectors from live data. Bubbles burst out on springs, links draw on,
