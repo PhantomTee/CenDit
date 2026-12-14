@@ -31,9 +31,9 @@ function BandMark({ band }: { band: Band }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", marginRight: 48 }}>
-      <div style={{ fontSize: 22, color: C.muted }}>{label}</div>
-      <div style={{ fontSize: 44, fontWeight: 700, color: C.text }}>{value}</div>
+    <div style={{ display: "flex", flexDirection: "column", marginLeft: 40, flexShrink: 0 }}>
+      <div style={{ fontSize: 22, color: C.muted, whiteSpace: "nowrap" }}>{label}</div>
+      <div style={{ fontSize: 44, fontWeight: 700, color: C.text, whiteSpace: "nowrap" }}>{value}</div>
     </div>
   );
 }
@@ -89,8 +89,8 @@ function cardBody(d: AuditCardData) {
         <div style={{ display: "flex", marginLeft: "auto" }}>
           {d.headlineRank !== null && d.auditedRank !== null ? (
             <>
-              <Stat label={`Rank by return ${d.window}`} value={`#${d.headlineRank}`} />
-              <Stat label="Rank by trust" value={`#${d.auditedRank}${d.rankedCount ? ` of ${d.rankedCount}` : ""}`} />
+              <Stat label={`By return, ${d.window}`} value={`#${d.headlineRank}`} />
+              <Stat label="By trust" value={`#${d.auditedRank}${d.rankedCount ? ` of ${d.rankedCount}` : ""}`} />
             </>
           ) : (
             <Stat label={`Scored calls ${d.window}`} value={`${d.scored ?? 0}`} />

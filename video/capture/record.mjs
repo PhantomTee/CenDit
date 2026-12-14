@@ -9,6 +9,9 @@ import { chromium } from "playwright-core";
 
 // --stills-only skips the clips; stills that already exist are kept.
 const STILLS_ONLY = process.argv.includes("--stills-only");
+// --only=01,03 records just the clips whose names start with those prefixes.
+const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",") ?? null;
+const pick = (list) => (ONLY ? list.filter((s) => ONLY.some((p) => s.name.startsWith(p))) : list);
 const BASE = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "http://localhost:3000";
 const OUT = new URL("./out/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const CLIPS = join(OUT, "clips");
@@ -80,7 +83,7 @@ async function bubble(page, id) {
     if (!c) return null;
     const r = c.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  }, name);
+  }, id);
 }
 
 const scenes = [
@@ -100,12 +103,12 @@ const scenes = [
       await page.mouse.move(DESKTOP.width / 2, DESKTOP.height / 2, { steps: 10 });
       await scroll(page, 900, 45, 20);
       await wait(800);
-      const headline = page.getByRole("button", { name: "Headline rank" });
+      const headline = page.getByRole("button", { name: "Rank by return" });
       if (await headline.count()) {
         await glideTo(page, headline);
         await headline.click();
         await wait(1400);
-        const audited = page.getByRole("button", { name: "Audited rank" });
+        const audited = page.getByRole("button", { name: "Rank by trust" });
         await glideTo(page, audited);
         await audited.click();
         await wait(1400);
@@ -191,7 +194,9 @@ const scenes = [
       await page.keyboard.press("Control+k");
       await wait(700);
       await page.keyboard.type(query, { delay: 180 });
-      await wait(1500);
+      // Live search can take a moment on a cold start; wait until results are on screen.
+      await page.waitForSelector('[role="option"]', { timeout: 12000 }).catch(() => {});
+      await wait(1600);
       await page.keyboard.press("ArrowDown");
       await wait(500);
       await page.keyboard.press("ArrowDown");
@@ -349,7 +354,7 @@ async function stills(browser) {
 }
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
-if (!STILLS_ONLY) await record(browser, scenes, { viewport: DESKTOP }, DESKTOP);
-if (!STILLS_ONLY) await record(browser, phoneScenes, { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, { width: 1080, height: 2340 });
+if (!STILLS_ONLY) await record(browser, pick(scenes), { viewport: DESKTOP }, DESKTOP);
+if (!STILLS_ONLY) await record(browser, pick(phoneScenes), { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, { width: 1080, height: 2340 });
 await stills(browser);
 await browser.close();
