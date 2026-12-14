@@ -91,7 +91,7 @@ function Result({ d, metricLabel, f }: { d: Data; metricLabel: string; f: Parame
         <div className="head">{head}</div>
         {beat !== null && (
           <div className="small" style={{ marginTop: ".3rem" }}>
-            Per call, that is <b className={beat >= 0 ? "pos" : "neg"}>${Math.abs(beat).toFixed(2)} {beat >= 0 ? "more" : "less"}</b> than copying everyone else in the pool ({b.calls} calls, <Signed v={b.totalPnl} unit="$" digits={0} /> in total).
+            Per call, that is <b className={beat >= 0 ? "pos" : "neg"}>${Math.abs(beat).toFixed(2)} {beat >= 0 ? "more" : "less"}</b> than copying the 50 most active traders without the picks ({b.calls} calls, <Signed v={b.totalPnl} unit="$" digits={0} /> in total).
           </div>
         )}
         <div className="small muted" style={{ marginTop: ".3rem" }}>
@@ -105,7 +105,7 @@ function Result({ d, metricLabel, f }: { d: Data; metricLabel: string; f: Parame
             <h2>Running profit, $100 per call</h2>
             <span className="meta">In the order the calls were opened</span>
           </div>
-          <PnlChart a={d.cohort.curve} b={d.rest.curve} labelA={`Top ${d.params.top} picked`} labelB="Everyone else in the pool" />
+          <PnlChart a={d.cohort.curve} b={d.rest.curve} labelA={`Top ${d.params.top} picked`} labelB="The 50 most active traders, without the picks" />
         </section>
         <section className="card">
           <div className="card-head">
@@ -116,7 +116,7 @@ function Result({ d, metricLabel, f }: { d: Data; metricLabel: string; f: Parame
               <tr>
                 <th></th>
                 <th className="num">Picked</th>
-                <th className="num">Rest</th>
+                <th className="num">Active 50</th>
               </tr>
             </thead>
             <tbody>
@@ -134,7 +134,7 @@ function Result({ d, metricLabel, f }: { d: Data; metricLabel: string; f: Parame
           <div className="card-head">
             <h2>Who was picked</h2>
             <span className="meta">
-              Top {d.params.top} of {d.candidates} most active traders in the pick period, at least 5 scored calls each
+              Top {d.params.top} of {d.candidates} ranked traders in the pick period, at least 5 scored calls each
             </span>
           </div>
           <div className="grid grid-3" style={{ gap: ".6rem" }}>

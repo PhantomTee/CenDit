@@ -126,7 +126,7 @@ export default function TalkPage() {
             <p className="p-note">
               Trades counts every position the trader opened on that asset in the window, whether or not it followed a view. A low rate is not a bad sign by itself: some traders share ideas they never meant to trade.
             </p>
-            {r.data.truncated && <p className="p-note">Centaur had more views than Pegasus reads at once. Figures cover the latest 1,000.</p>}
+            {r.data.truncated && <p className="p-note">Centaur had more views than Pegasus reads at once. Figures cover the latest 2,000.</p>}
           </>
         ))}
       {r.state === "ok" && (

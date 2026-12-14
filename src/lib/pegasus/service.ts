@@ -62,12 +62,15 @@ async function mapLimit<T, R>(xs: T[], limit: number, fn: (x: T) => Promise<R>):
 const chunk = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 /** Reads every page of a cursor list, up to maxPages. Says whether Centaur had more. */
+/** Largest page each list endpoint accepts, from Centaur's OpenAPI document. */
+const PAGE_MAX: Record<string, number> = { "/feed": 100 };
+
 async function allPages<T>(path: string, q: Query, maxPages: number): Promise<{ rows: T[]; truncated: boolean }> {
   const rows: T[] = [];
   let cursor: string | null = null;
   for (let p = 0; p < maxPages; p++) {
     type Page = { results: T[]; meta: { hasMore: boolean; nextCursor: string | null } };
-    const res: { data: Page } = await centaur().get<Page>(path, { ...q, limit: 200, cursor });
+    const res: { data: Page } = await centaur().get<Page>(path, { ...q, limit: PAGE_MAX[path] ?? 200, ...(cursor ? { cursor } : {}) });
     rows.push(...res.data.results);
     if (!res.data.meta.hasMore || !res.data.meta.nextCursor) return { rows, truncated: false };
     cursor = res.data.meta.nextCursor;
@@ -152,6 +155,8 @@ export interface Holding {
   longTraders: number;
   shortTraders: number;
   openPositions: number;
+  /** More open positions than Pegasus read; holder counts cover the latest 400. */
+  partial: boolean;
   stance: Stance;
   longHolders: TraderLite[];
   shortHolders: TraderLite[];
@@ -167,48 +172,60 @@ export interface PortfolioData {
   counts: Record<Stance, number>;
 }
 
-export async function getPortfolio(refs: string[]): Promise<{ data: PortfolioData; freshness: Freshness }> {
-  const fresh = new Fresh("30D");
-  if (!refs.length) return { data: { holdings: [], missing: [], summary: "", counts: { agree: 0, against: 0, split: 0, quiet: 0 } }, freshness: fresh.get() };
-  const key = refs.join(",");
-  const pos = fresh.add(
-    await cached(`p:positioning:${key}`, TTL.signals, async () => {
-      const r = await centaur().get<{
-        results: { assetId: number; openLongPositionsCount: number; openShortPositionsCount: number; totalOpenPositionsCount: number }[];
-        meta: { missingAssetRefs: string[] };
-      }>("/assets/positioning", { assetRefs: refs });
-      return r.data;
+/** One ticker to one Centaur asset. An ambiguous ticker takes the candidate whose symbol matches exactly, if there is one. */
+async function resolveRef(ref: string, fresh: Fresh): Promise<AssetLite | null> {
+  return fresh.add(
+    await cached(`p:ref:${ref.toLowerCase()}`, TTL.assets, async () => {
+      try {
+        const r = await centaur().get<{ results: { id: number; symbol: string; name: string }[] }>("/assets", { assetRefs: ref, limit: 5 });
+        const hit = r.data.results.find((a) => a.symbol.toUpperCase() === ref.toUpperCase()) ?? r.data.results[0];
+        return hit ? { id: hit.id, symbol: hit.symbol, name: hit.name } : null;
+      } catch (e) {
+        if (e instanceof CentaurError && e.kind === "ambiguous_identifier") {
+          const c = e.candidates.find((x) => (x as { symbol?: string }).symbol?.toUpperCase() === ref.toUpperCase()) ?? e.candidates[0];
+          return c ? { id: c.id, symbol: (c as { symbol?: string }).symbol ?? ref.toUpperCase(), name: c.name } : null;
+        }
+        if (e instanceof CentaurError && e.status === 404) return null;
+        throw e;
+      }
     }),
   );
-  const ids = pos.results.map((r) => r.assetId);
-  const assets = await assetsByIds(ids, fresh);
-  const stats = ids.length
-    ? fresh.add(
-        await cached(`p:assetstats:${ids.join(",")}`, TTL.signals, async () => {
-          const r = await centaur().get<{
-            results: { assetId: number; summary: { marketPositioning: { longCount: number; shortCount: number }; topTraderIds: { long: number[]; short: number[] } } }[];
-          }>("/assets/stats", { assetIds: ids });
-          return r.data.results;
-        }),
-      )
-    : [];
+}
 
+export async function getPortfolio(refs: string[]): Promise<{ data: PortfolioData; freshness: Freshness }> {
+  const fresh = new Fresh("30D");
+  const counts = { agree: 0, against: 0, split: 0, quiet: 0 } as Record<Stance, number>;
+  if (!refs.length) return { data: { holdings: [], missing: [], summary: "", counts }, freshness: fresh.get() };
+  const resolved = await mapLimit(refs, 4, async (ref) => ({ ref, asset: await resolveRef(ref, fresh) }));
+  const found = resolved.filter((r): r is { ref: string; asset: AssetLite } => r.asset !== null).filter((r, i, a) => a.findIndex((x) => x.asset.id === r.asset.id) === i);
+  const missing = resolved.filter((r) => r.asset === null).map((r) => r.ref);
   const since = iso(hourNow() - 180 * DAY);
-  const perAsset = await mapLimit(ids, 3, async (assetId) => {
+
+  const perAsset = await mapLimit(found, 3, async ({ ref, asset }) => {
+    const assetId = asset.id;
+    // Centaur's positioning read takes exactly one asset.
+    const pos = fresh.add(
+      await cached(`p:positioning:${assetId}`, TTL.signals, async () => {
+        const r = await centaur().get<{ results: { openLongPositionsCount: number; openShortPositionsCount: number; totalOpenPositionsCount: number; distinctHoldersCount: number }[] }>(
+          "/assets/positioning",
+          { assetIds: [assetId] },
+        );
+        return r.data.results[0] ?? null;
+      }),
+    );
+    // Who holds it now: open positions on the asset, counted once per trader and side.
+    const open = fresh.add(await cached(`p:open-asset:${assetId}`, TTL.positions, async () => allPages<{ traderId: number; direction: Dir; openAt: string }>("/positions/open", { assetIds: [assetId] }, 2)));
     const callers = fresh.add(
       await cached(`p:callers:${assetId}`, TTL.rankings, async () => {
-        const r = await centaur().get<{ results: { traderId: number; positionCount: number; timeBasedPerformance: { winRatePercentage: number | null; medianReturnPercentage: number | null } }[] }>(
+        const r = await centaur().get<{ results: { traderId: number; positionCount: number; timeBasedPerformance: { winRatePercentage: number | null; medianReturnPercentage: number | null } | null }[] }>(
           "/traders/rankings",
-          { metric: "win_rate", assetIds: [assetId], timeBasedPerformanceWindow: "30D", minPositions: 2, limit: 3 },
+          { metric: "win_rate", assetIds: [assetId], timeBasedPerformanceWindow: "30D", minPositions: 3, limit: 3 },
         );
         return r.data.results;
       }),
     );
     const hist = fresh.add(
-      await cached(`p:asset-history:${assetId}:${since.slice(0, 13)}`, TTL.positions, async () => {
-        const r = await centaur().get<{ results: Position[] }>("/positions", { assetIds: [assetId], startTime: since, limit: 200 });
-        return r.data.results;
-      }),
+      await cached(`p:asset-history:${assetId}:${since.slice(0, 13)}`, TTL.positions, async () => (await allPages<Position>("/positions", { assetIds: [assetId], startTime: since }, 2)).rows),
     );
     const recent = fresh.add(
       await cached(`p:asset-feed:${assetId}`, TTL.feed, async () => {
@@ -218,51 +235,47 @@ export async function getPortfolio(refs: string[]): Promise<{ data: PortfolioDat
         return r.data.results;
       }),
     );
-    return { assetId, callers, hist, recent };
+    return { ref, asset, pos, open, callers, hist, recent };
   });
 
-  const traderIds = [
-    ...stats.flatMap((s) => [...s.summary.topTraderIds.long.slice(0, 4), ...s.summary.topTraderIds.short.slice(0, 4)]),
-    ...perAsset.flatMap((p) => p.callers.map((c) => c.traderId)),
-  ];
+  const sideTraders = (rows: { traderId: number; direction: Dir; openAt: string }[], d: Dir) => {
+    const seen = new Map<number, string>();
+    for (const r of rows) if (r.direction === d && (!seen.has(r.traderId) || r.openAt > seen.get(r.traderId)!)) seen.set(r.traderId, r.openAt);
+    return [...seen.entries()].sort((a, b) => b[1].localeCompare(a[1])).map(([id]) => id);
+  };
+  const traderIds = perAsset.flatMap((p) => [...sideTraders(p.open.rows, "long").slice(0, 4), ...sideTraders(p.open.rows, "short").slice(0, 4), ...p.callers.map((c) => c.traderId)]);
   const traders = await tradersByIds(traderIds, fresh);
   const who = (id: number): TraderLite => traders.get(id) ?? { id, name: `Trader ${id}`, handle: null, platform: null, avatarUrl: null, profileUrl: null };
 
-  const holdings: Holding[] = pos.results.map((p) => {
-    const asset = assets.get(p.assetId) ?? { id: p.assetId, symbol: `#${p.assetId}`, name: "Unknown asset" };
-    const st = stats.find((s) => s.assetId === p.assetId);
-    const longTraders = st?.summary.marketPositioning.longCount ?? 0;
-    const shortTraders = st?.summary.marketPositioning.shortCount ?? 0;
-    const extra = perAsset.find((x) => x.assetId === p.assetId)!;
-    const longs = extra.hist.filter((h) => h.direction === "long").map((h) => ready(h, "30D")).filter((x): x is number => x !== null);
-    const shorts = extra.hist.filter((h) => h.direction === "short").map((h) => ready(h, "30D")).filter((x): x is number => x !== null);
-    const ref = refs.find((r) => r.toUpperCase() === asset.symbol.toUpperCase()) ?? asset.symbol;
+  const holdings: Holding[] = perAsset.map((p) => {
+    const longs = sideTraders(p.open.rows, "long");
+    const shorts = sideTraders(p.open.rows, "short");
+    const longRets = p.hist.filter((h) => h.direction === "long").map((h) => ready(h, "30D")).filter((x): x is number => x !== null);
+    const shortRets = p.hist.filter((h) => h.direction === "short").map((h) => ready(h, "30D")).filter((x): x is number => x !== null);
     return {
-      ref,
-      asset,
-      longTraders,
-      shortTraders,
-      openPositions: p.totalOpenPositionsCount,
-      stance: stance({ longTraders, shortTraders }),
-      longHolders: (st?.summary.topTraderIds.long ?? []).slice(0, 4).map(who),
-      shortHolders: (st?.summary.topTraderIds.short ?? []).slice(0, 4).map(who),
-      callers: extra.callers.map((c) => ({ ...who(c.traderId), winRatePct: c.timeBasedPerformance.winRatePercentage, medianPct: c.timeBasedPerformance.medianReturnPercentage, calls: c.positionCount })),
+      ref: p.ref,
+      asset: p.asset,
+      longTraders: longs.length,
+      shortTraders: shorts.length,
+      openPositions: p.pos?.totalOpenPositionsCount ?? p.open.rows.length,
+      partial: p.open.truncated,
+      stance: stance({ longTraders: longs.length, shortTraders: shorts.length }),
+      longHolders: longs.slice(0, 4).map(who),
+      shortHolders: shorts.slice(0, 4).map(who),
+      callers: p.callers.map((c) => ({ ...who(c.traderId), winRatePct: c.timeBasedPerformance?.winRatePercentage ?? null, medianPct: c.timeBasedPerformance?.medianReturnPercentage ?? null, calls: c.positionCount })),
       history: {
-        longCalls: longs.length,
-        longMedianPct: median(longs) === null ? null : r2(median(longs)!),
-        shortCalls: shorts.length,
-        shortMedianPct: median(shorts) === null ? null : r2(median(shorts)!),
+        longCalls: longRets.length,
+        longMedianPct: median(longRets) === null ? null : r2(median(longRets)!),
+        shortCalls: shortRets.length,
+        shortMedianPct: median(shortRets) === null ? null : r2(median(shortRets)!),
       },
-      recent: extra.recent.slice(0, 4).flatMap((g) =>
-        g.events.filter((e) => e.assetId === p.assetId).slice(0, 1).map((e) => ({ traderName: g.trader.name, type: e.type, direction: e.direction, at: e.timeOfEvent, url: safeUrl(g.source.url) })),
+      recent: p.recent.slice(0, 4).flatMap((g) =>
+        g.events.filter((e) => e.assetId === p.asset.id).slice(0, 1).map((e) => ({ traderName: g.trader.name, type: e.type, direction: e.direction, at: e.timeOfEvent, url: safeUrl(g.source.url) })),
       ),
     };
   });
-  holdings.sort((a, b) => refs.indexOf(a.ref) - refs.indexOf(b.ref));
-  const stances = holdings.map((h) => h.stance);
-  const counts = { agree: 0, against: 0, split: 0, quiet: 0 } as Record<Stance, number>;
-  stances.forEach((s) => counts[s]++);
-  return { data: { holdings, missing: pos.meta.missingAssetRefs ?? [], summary: holdings.length ? portfolioLine(stances) : "", counts }, freshness: fresh.get() };
+  holdings.forEach((h) => counts[h.stance]++);
+  return { data: { holdings, missing, summary: holdings.length ? portfolioLine(holdings.map((h) => h.stance)) : "", counts }, freshness: fresh.get() };
 }
 
 /* ------------------------------ Copy Backtest ------------------------------ */
@@ -286,29 +299,33 @@ export interface BacktestData {
   truncated: boolean;
 }
 
-const PERF_KEY: Record<PickMetric, "winRatePercentage" | "averageReturnPercentage" | "medianReturnPercentage" | "sharpeRatio"> = {
-  win_rate: "winRatePercentage",
-  avg_return: "averageReturnPercentage",
-  median_return: "medianReturnPercentage",
-  sharpe_ratio: "sharpeRatio",
-};
-
 export async function getBacktest(params: BacktestParams): Promise<{ data: BacktestData; freshness: Freshness }> {
   const fresh = new Fresh(params.horizon);
   const periods = backtestPeriods(hourNow(), params.days, params.horizon);
-  // Candidates: the 50 most active traders in the pick period, with their pick-period performance.
-  const ranked = fresh.add(
-    await cached(`p:bt-rank:${params.horizon}:${periods.pickStart}`, TTL.rankings, async () => {
-      const r = await centaur().get<{
-        results: { traderId: number; positionCount: number; timeBasedPerformance: Record<string, number | null> & { coverage: { scoredPositionsCount: number } } }[];
-      }>("/traders/rankings", { metric: "position_count", timeBasedPerformanceWindow: params.horizon, startTime: periods.pickStart, endTime: periods.pickEnd, limit: 50 });
-      return r.data.results;
-    }),
-  );
-  const eligible = ranked.filter((r) => r.timeBasedPerformance.coverage?.scoredPositionsCount >= 5 && typeof r.timeBasedPerformance[PERF_KEY[params.metric]] === "number");
-  eligible.sort((a, b) => (b.timeBasedPerformance[PERF_KEY[params.metric]] as number) - (a.timeBasedPerformance[PERF_KEY[params.metric]] as number));
-  const pickedIds = eligible.slice(0, params.top).map((r) => r.traderId);
-  const allIds = ranked.map((r) => r.traderId);
+  type Ranked = { traderId: number; positionCount: number; metricValue: number | null; timeBasedPerformance: { coverage?: { scoredPositionsCount: number } | null } | null };
+  const rank = async (metric: string, extra: Query) =>
+    fresh.add(
+      await cached(`p:bt-rank:${metric}:${params.horizon}:${periods.pickStart}:${params.side}`, TTL.rankings, async () => {
+        const r = await centaur().get<{ results: Ranked[]; meta: { totalCandidates?: number } }>("/traders/rankings", {
+          metric,
+          timeBasedPerformanceWindow: params.horizon,
+          startTime: periods.pickStart,
+          endTime: periods.pickEnd,
+          ...(params.side === "both" ? {} : { direction: params.side }),
+          limit: 50,
+          ...extra,
+        });
+        return { rows: r.data.results, total: r.data.meta?.totalCandidates ?? r.data.results.length };
+      }),
+    );
+  // The picked traders: top N by the chosen metric in the pick period, at least 5 scored calls each.
+  const best = await rank(params.metric, { minPositions: 5 });
+  // The comparison pool: the 50 most active traders in the same period.
+  const active = await rank("position_count", {});
+  const picks = best.rows.filter((r) => typeof r.metricValue === "number").slice(0, params.top);
+  const pickedIds = picks.map((r) => r.traderId);
+  const allIds = [...new Set([...pickedIds, ...active.rows.map((r) => r.traderId)])];
+  const ranked = best.rows;
 
   let truncated = false;
   const positions = (
@@ -335,10 +352,10 @@ export async function getBacktest(params: BacktestParams): Promise<{ data: Backt
   const picked = pickedIds.map((id) => {
     const r = ranked.find((x) => x.traderId === id)!;
     const t = traders.get(id) ?? { id, name: `Trader ${id}`, handle: null, platform: null, avatarUrl: null, profileUrl: null };
-    return { ...t, pickValue: r.timeBasedPerformance[PERF_KEY[params.metric]] as number | null, pickCalls: r.timeBasedPerformance.coverage?.scoredPositionsCount ?? 0 };
+    return { ...t, pickValue: r.metricValue, pickCalls: r.timeBasedPerformance?.coverage?.scoredPositionsCount ?? r.positionCount };
   });
   return {
-    data: { params, periods, picked, cohort: { stats: a.stats, curve: thin(a.curve) }, rest: { stats: b.stats, curve: thin(b.curve) }, candidates: ranked.length, truncated },
+    data: { params, periods, picked, cohort: { stats: a.stats, curve: thin(a.curve) }, rest: { stats: b.stats, curve: thin(b.curve) }, candidates: best.total, truncated },
     freshness: fresh.get(),
   };
 }
@@ -378,7 +395,16 @@ export async function checkPost(input: string): Promise<{ data: CheckData; fresh
       return r.data.results.map(traderLite);
     }),
   );
-  const trader = found.find((t) => t.handle?.toLowerCase() === post.handle || t.profileUrl?.toLowerCase().includes(`/${post.handle}`)) ?? null;
+  const urlHandle = (u: string | null) => {
+    const m = parsePostUrl(u ?? "") ?? null;
+    if (m) return m.handle;
+    try {
+      return new URL(u ?? "").pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const trader = found.find((t) => t.handle?.toLowerCase() === post.handle || urlHandle(t.profileUrl) === post.handle) ?? null;
   if (!trader) return { data: base, freshness: fresh.get() };
   base.trader = trader;
   base.status = "not_read";
@@ -616,7 +642,7 @@ export async function getRecap(): Promise<{ data: RecapData; freshness: Freshnes
         source: { url: string | null };
         trader: { id: number; name: string };
         events: { type: RecapEvent["type"]; direction: Dir; traderId: number; assetId: number; timeOfEvent: string; asset: { symbol: string; name: string } }[];
-      }>("/feed", { startTime: iso(from), endTime: iso(to), kinds: "trade" }, 5),
+      }>("/feed", { startTime: iso(from), endTime: iso(to), kinds: "trade" }, 10),
     ),
   );
   const events: RecapEvent[] = got.rows.flatMap((g) =>
@@ -660,14 +686,14 @@ export interface TalkData {
   truncated: boolean;
 }
 
-export async function getTalk(days = 30): Promise<{ data: TalkData; freshness: Freshness }> {
+export async function getTalk(days = 21): Promise<{ data: TalkData; freshness: Freshness }> {
   const fresh = new Fresh("7D");
   const to = hourNow();
   const from = iso(to - days * DAY);
   const empty: TalkData = { available: false, reason: null, days, views: 0, followed: 0, followPct: null, traders: [], assets: [], truncated: false };
   let views: { rows: { traderId: number; assetId: number; direction: Dir; writtenAt: string }[]; truncated: boolean };
   try {
-    views = fresh.add(await cached(`p:views:${from}`, TTL.positions, async () => allPages<{ traderId: number; assetId: number; direction: Dir; writtenAt: string }>("/views", { startTime: from }, 5)));
+    views = fresh.add(await cached(`p:views:${from}`, TTL.positions, async () => allPages<{ traderId: number; assetId: number; direction: Dir; writtenAt: string }>("/views", { startTime: from }, 10)));
   } catch (e) {
     if (e instanceof CentaurError && (e.status === 403 || e.status === 401)) {
       return { data: { ...empty, reason: "This API key cannot read trade views (Centaur's views.read permission, in beta)." }, freshness: fresh.get() };

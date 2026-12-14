@@ -10,6 +10,7 @@ interface Holding {
   longTraders: number;
   shortTraders: number;
   openPositions: number;
+  partial: boolean;
   stance: Stance;
   longHolders: TraderLite[];
   shortHolders: TraderLite[];
@@ -123,7 +124,7 @@ export default function PortfolioPage() {
           <div style={{ marginTop: "1rem" }}>
             <FreshnessLabel
               f={r.freshness}
-              note="Holders and sides come from Centaur open positions. Past calls are positions opened in the last 180 days, measured at their 30D snapshot."
+              note="Holders and sides come from Centaur open positions, totals from Centaur positioning. Past calls are positions opened in the last 180 days, measured at their 30D snapshot."
             />
           </div>
         </>
@@ -144,7 +145,7 @@ function HoldingCard({ h }: { h: Holding }) {
       </div>
       <SplitBar long={h.longTraders} short={h.shortTraders} label={`${h.longTraders} traders long, ${h.shortTraders} short`} />
       <div className="small muted" style={{ marginTop: ".2rem" }}>
-        Traders with an open position. {h.openPositions} open positions in total.
+        Traders with an open position. {h.openPositions} open positions in total{h.partial ? ", traders counted from the latest 400" : ""}.
       </div>
 
       <div className="tiles two" style={{ marginTop: ".7rem" }}>
