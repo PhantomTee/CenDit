@@ -1,0 +1,90 @@
+{
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+10%",
+  "lines": [
+    {
+      "id": "01",
+      "at": 0.8,
+      "text": "Centaur's leaderboard puts realized P N L at number three. Would you copy them?",
+      "dur": 5.26
+    },
+    {
+      "id": "02",
+      "at": 6.4,
+      "text": "Audit the record behind it, and they fall to forty-seven.",
+      "dur": 3.48
+    },
+    {
+      "id": "03",
+      "at": 10.5,
+      "text": "This is Centaur Audit. Don't copy the headline. Audit the trader.",
+      "dur": 3.96
+    },
+    {
+      "id": "04",
+      "at": 15,
+      "text": "Returns are loud. Records are quiet. On thirty-one of Centaur's top fifty, the short and long windows disagree.",
+      "dur": 6.84
+    },
+    {
+      "id": "05",
+      "at": 23.2,
+      "text": "Every trader is re-scored out of a hundred. Only eleven of fifty pass.",
+      "dur": 4.3
+    },
+    {
+      "id": "06",
+      "at": 29.2,
+      "text": "Flip from rank by return to rank by trust, and the whole leaderboard re-sorts.",
+      "dur": 4.78
+    },
+    {
+      "id": "07",
+      "at": 35,
+      "text": "Every downgrade has a receipt. The scored calls, the reasons, and links back to the original posts.",
+      "dur": 5.93
+    },
+    {
+      "id": "08",
+      "at": 45.2,
+      "text": "One click makes a card for X and Telegram.",
+      "dur": 2.57
+    },
+    {
+      "id": "09",
+      "at": 49.8,
+      "text": "The position map shows where the top traders hold right now. Traders on the same side cluster together.",
+      "dur": 5.76
+    },
+    {
+      "id": "10",
+      "at": 58,
+      "text": "Pick an asset, and it splits into camps. On NVIDIA, the traders who pass are short. The rest are long.",
+      "dur": 6.38
+    },
+    {
+      "id": "11",
+      "at": 64.8,
+      "text": "Every asset gets its own card.",
+      "dur": 2.09
+    },
+    {
+      "id": "12",
+      "at": 69,
+      "text": "Find any trader Centaur tracks. Audit their theses, check the signals, paper-copy them, or compare them.",
+      "dur": 6.48
+    },
+    {
+      "id": "13",
+      "at": 76.6,
+      "text": "Light, dark, or in your pocket.",
+      "dur": 2.18
+    },
+    {
+      "id": "14",
+      "at": 82.4,
+      "text": "Centaur Audit. Built on live Centaur data. Not financial advice.",
+      "dur": 4.44
+    }
+  ]
+}

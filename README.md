@@ -238,7 +238,8 @@ A 90 second launch film lives in `video/`. It is built with [Remotion](https://w
 1. `cd video && npm install`
 2. `npm run capture -- https://cendit.vercel.app` records the clips, stills and `data.json` from the live site into `video/capture/out` (git ignored). `--only=01,03` re-records chosen clips.
 3. `node scripts/frames.mjs 300 2000` renders single frames to check shots; `npx remotion studio src/index.ts` previews the whole film.
-4. `npx remotion render src/index.ts Promo out/cendit-promo.mp4` renders 1920 x 1080 at 60 fps.
+4. Sound. The narration is in [video/src/narration.json](video/src/narration.json), one line per shot with its start time. `pip install edge-tts`, then `node scripts/voice.mjs` voices each line with a Microsoft neural voice (no key needed), levels it and records its length. `node scripts/score.mjs` writes the music, an original track synthesised in code and cut to the shot list, so there is no licence to clear. The film ducks the music under each spoken line.
+5. `npx remotion render src/index.ts Promo out/cendit-promo.mp4` renders 1920 x 1080 at 60 fps with sound.
 
 ## 12. Attribution
 
