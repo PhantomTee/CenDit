@@ -91,7 +91,7 @@ Open `.env.local` and set `CENTAUR_API_KEY=` to your key (see section 5). Then:
 npm run dev
 ```
 
-Open http://localhost:3000. With no key the app runs in **sample mode**: a fictional, clearly labelled dataset with a banner on every screen. The moment a key is set and the server restarts, the sample data disappears completely.
+Open http://localhost:3000. With no key the app runs in **sample mode**: a fictional dataset, labelled "Sample data, not live" in the top bar, in the source line on every screen and on every share card. The moment a key is set and the server restarts, the sample data disappears completely.
 
 On macOS or Linux use `cp .env.example .env.local` instead of `Copy-Item`.
 
@@ -209,7 +209,7 @@ The free plan sleeps after about 15 minutes without traffic and the first reques
 Verify live data after deploy:
 
 1. Open `https://cendit.vercel.app/api/health` (or your Render address). Expect `"mode": "live"`, `"keyConfigured": true` and `"upstream": {"ok": true}`.
-2. Open the home page. The yellow sample banner must be gone and the freshness line must read `Source: Centaur API, live`.
+2. Open the home page. The top bar must read `Live Centaur data` and the freshness line must read `Source: Centaur API, live`.
 3. Open a receipt and click an Original post link. It must open the real X or Telegram post.
 
 Check the key is not exposed:

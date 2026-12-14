@@ -31,11 +31,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <Rail sample={sample} />
         <div className="app">
-          {sample && (
-            <div className="banner sample" role="status">
-              Sample data. No Centaur API key is set, so every number here is made up for the demo.
-            </div>
-          )}
           <TopBar sample={sample} />
           <main id="main">{children}</main>
           <footer className="site-footer">

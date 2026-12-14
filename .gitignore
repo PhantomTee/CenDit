@@ -12,3 +12,7 @@ next-env.d.ts
 .vercel
 .env*
 !.env.example
+
+# Video project renders and captures
+video/out/
+video/capture/out/

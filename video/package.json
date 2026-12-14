@@ -1,0 +1,11 @@
+{
+  "name": "cendit-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node capture/record.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
