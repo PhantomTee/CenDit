@@ -21,12 +21,12 @@ export default function WrappedPicker() {
             <div className="grid grid-3" style={{ gap: ".6rem" }}>
               {r.data.map((t) => (
                 <div key={t.id} className="tile">
-                  <TraderChip t={t} sub={`${t.calls} calls this year`} />
+                  <TraderChip t={t} />
                 </div>
               ))}
             </div>
             <div style={{ marginTop: "1rem" }}>
-              <FreshnessLabel f={r.freshness} note="Ranked by number of positions opened since 1 January, from Centaur rankings." />
+              <FreshnessLabel f={r.freshness} note="Ordered by Centaur's activity ranking since 1 January. Each Wrapped counts the positions Centaur lists for that trader this year." />
             </div>
           </>
         ))}
