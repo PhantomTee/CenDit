@@ -5,9 +5,13 @@ import { FPS } from "./theme";
 import { OPENING_SECONDS, TOTAL_SECONDS } from "./timeline";
 import { Plain } from "./plain/Plain";
 import { Motion } from "./motion/Motion";
+import { Explainer } from "./explainer/Explainer";
+import { loadFacts, type Facts } from "./explainer/facts";
+import { FILM } from "./explainer/kit";
 
 /**
- * Two cuts of the same film: the same opening loader, shots, narration, score and live data.
+ * Explainer is the demo film: every idea explained from scratch, for someone who has never traded.
+ * Plain and Motion are two faster cuts of one film: the same opening loader, shots, narration, score and live data.
  * Plain is the house style. Motion follows Remotion's remotion-best-practices skill.
  */
 export function Root() {
@@ -21,6 +25,16 @@ export function Root() {
   };
   return (
     <>
+      <Composition
+        id="Explainer"
+        component={Explainer}
+        width={1920}
+        height={1080}
+        fps={FPS}
+        durationInFrames={Math.round((OPENING_SECONDS + FILM.total) * FPS)}
+        defaultProps={{ facts: null as Facts | null }}
+        calculateMetadata={async () => ({ props: { facts: await loadFacts() } })}
+      />
       <Composition id="Plain" component={Plain} {...shared} />
       <Composition id="Motion" component={Motion} {...shared} />
     </>

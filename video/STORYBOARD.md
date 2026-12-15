@@ -1,14 +1,48 @@
 # Pegasus demo film: storyboard
 
-A 92 second film of Pegasus, made from the live site and Centaur's live data on the day it was captured.
-It comes in two cuts with the same shots, narration, music and numbers. Only the motion differs.
+The demo film is the **explainer** (`Explainer` composition), 2 minutes 54 seconds long. It is for someone who
+has never traded. There are also two faster 92 second cuts, described further down. All of them use the live
+site and Centaur's live data on the day it was captured.
+
+## The explainer
+
+It says what every word and number means the first time it comes up, and each sentence has its own picture.
+The sentence being spoken is also written on screen, so it works with the sound off.
+
+| Part | What it explains |
+|---|---|
+| Problem | People tell you what to buy. Who checks if they were right? |
+| What Pegasus is | A free website that looks up the trades people posted and shows how each one turned out |
+| Two words | Long is a bet the price goes up. Short is a bet it goes down |
+| How it works | Someone posts, Centaur records it and watches the price, Pegasus answers |
+| Portfolio Check | One dot per trader: 91 bet Bitcoin goes up, 22 bet it goes down |
+| Copy Backtest | Pretend money. Find the ten most accurate traders, then put a pretend $100 into each trade they make next and take it out a week later |
+| Check a Post | One real post, what it was betting on, and how it stood a week later |
+| Trader Wrapped | One trader's year: 112 trades, about 6 in every 10 made money |
+| Follow or Fade | A real trade with the trader hidden. Guess, then see the answer |
+| Daily Recap | What traders did in one day |
+| Talk vs Trade | Out of every 100 opinions, about 9 turned into a trade within a week |
+| End | Name, line, address, capture date, "Not financial advice" |
+
+The backtest gets the most time because it is the easiest to misread. It shows one $100 going into one trade
+before it shows any total. Then all 26 results are added up ($7 ahead), and the same is done for the 1,975
+trades of the 50 busiest traders ($3,610 down). Those totals cover very different numbers of trades, so it ends
+on what a single $100 became on average: $100.29 against $98.17.
+
+The script and its timings are in `src/explainer/script.json`. Pictures are cued to sentences by id, so after
+a script change you voice it again and the film follows. The numbers on screen come from
+`capture/out/data.json`; the spoken ones are written by hand, so check them after a new capture.
+
+## The two faster cuts
+
+They share the same shots, narration, music and numbers. Only the motion differs.
 
 - **Plain** (`Plain` composition): the house style from the first film. Footage on a tilted slab,
   captions that rise word by word, a soft fade on every cut.
 - **Motion** (`Motion` composition): the same film built by following Remotion's own agent skill,
   `remotion-best-practices` from [remotion-dev/skills](https://github.com/remotion-dev/skills).
 
-Both are 1920 x 1080 at 60 fps, H.264 with AAC audio.
+All three films are 1920 x 1080 at 60 fps, H.264 with AAC audio.
 
 ## What the skill changed
 
@@ -28,11 +62,11 @@ views that became trades lit up.
 
 ## Opening
 
-Both cuts open on the site's loader for 2.4 seconds: the Pegasus gallops over a row of candles, flies off,
+All three films open on the site's loader for 2.4 seconds: the Pegasus gallops over a row of candles, flies off,
 and three bars in the colours of the mark wipe across to uncover the first shot. It is drawn in
 `src/Opening.tsx`, with its own sound from `scripts/opening.mjs`. The times below count from the end of the opening.
 
-## Shot list
+## Shot list for the faster cuts
 
 | Time (s) | Shot | Narration | On screen |
 |---|---|---|---|
@@ -66,5 +100,7 @@ From `video/`, with the site running or deployed:
 1. `node capture/record.mjs https://pegasustrades.vercel.app` records the clips, cards and `data.json` into `capture/out/`.
 2. `node scripts/voice.mjs` voices the narration with edge-tts (set `EDGE_TTS` to its path if it is not on PATH).
 3. `node scripts/score.mjs` writes the music, and `node scripts/opening.mjs` the sound of the opening.
-4. `npx remotion render src/index.ts Plain out/pegasus-plain.mp4 --public-dir=capture/out`
-5. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`
+4. For the explainer: `node capture/home-still.mjs https://pegasustrades.vercel.app`, `node scripts/voice-explainer.mjs`,
+   `node scripts/score-explainer.mjs`, then `npx remotion render src/index.ts Explainer out/pegasus-explainer.mp4 --public-dir=capture/out`
+5. `npx remotion render src/index.ts Plain out/pegasus-plain.mp4 --public-dir=capture/out`
+6. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`

@@ -1,0 +1,351 @@
+{
+  "voice": "en-US-AvaMultilingualNeural",
+  "rate": "+7%",
+  "total": 171.411,
+  "scenes": [
+    {
+      "name": "Problem",
+      "lines": [
+        {
+          "id": "h1",
+          "text": "People on X and Telegram tell you what to buy.",
+          "dur": 2.344,
+          "at": 0.45
+        },
+        {
+          "id": "h2",
+          "text": "But who checks if they were right?",
+          "dur": 1.489,
+          "at": 3.114
+        }
+      ],
+      "from": 0,
+      "to": 5.353
+    },
+    {
+      "name": "What",
+      "lines": [
+        {
+          "id": "w1",
+          "text": "Pegasus does.",
+          "dur": 0.973,
+          "at": 5.803
+        },
+        {
+          "id": "w2",
+          "text": "It's a free website that looks up the trades people posted, and shows you how each one turned out.",
+          "dur": 4.553,
+          "at": 7.096
+        }
+      ],
+      "from": 5.353,
+      "to": 12.399
+    },
+    {
+      "name": "Words",
+      "lines": [
+        {
+          "id": "d1",
+          "text": "First, two words you'll hear a lot.",
+          "dur": 1.949,
+          "at": 12.849
+        },
+        {
+          "id": "d2",
+          "text": "Long means betting the price goes up.",
+          "dur": 1.75,
+          "at": 15.118
+        },
+        {
+          "id": "d3",
+          "text": "Short means betting the price goes down.",
+          "dur": 2.008,
+          "at": 17.188
+        }
+      ],
+      "from": 12.399,
+      "to": 19.946
+    },
+    {
+      "name": "How",
+      "lines": [
+        {
+          "id": "c1",
+          "text": "Here's how it works. Someone posts a trade.",
+          "dur": 2.537,
+          "at": 20.396
+        },
+        {
+          "id": "c2",
+          "text": "A service called Centaur reads it, writes it down, and watches the price after that.",
+          "dur": 4.709,
+          "at": 23.253
+        },
+        {
+          "id": "c3",
+          "text": "Pegasus turns all of that into simple answers.",
+          "dur": 2.858,
+          "at": 28.282
+        }
+      ],
+      "from": 19.946,
+      "to": 31.89
+    },
+    {
+      "name": "Portfolio",
+      "lines": [
+        {
+          "id": "p1",
+          "text": "Say you own Bitcoin. Do these traders agree with you?",
+          "dur": 3.125,
+          "at": 32.34
+        },
+        {
+          "id": "p3",
+          "text": "Type it in, and Pegasus counts them.",
+          "dur": 1.827,
+          "at": 35.785
+        },
+        {
+          "id": "p4",
+          "text": "Ninety-one are betting it goes up.",
+          "dur": 1.45,
+          "at": 37.932
+        },
+        {
+          "id": "p5",
+          "text": "Twenty-two are betting it goes down.",
+          "dur": 1.84,
+          "at": 39.702
+        },
+        {
+          "id": "p6",
+          "text": "So most of them are on your side. That doesn't mean they're right, but now you know.",
+          "dur": 4.091,
+          "at": 41.862
+        }
+      ],
+      "from": 31.89,
+      "to": 46.703
+    },
+    {
+      "name": "Backtest",
+      "lines": [
+        {
+          "id": "b1",
+          "text": "Now the big question. If you had copied these traders, would you have made money?",
+          "dur": 4.781,
+          "at": 47.153
+        },
+        {
+          "id": "b2",
+          "text": "Pegasus tests that with pretend money.",
+          "dur": 2.097,
+          "at": 52.254
+        },
+        {
+          "id": "b3",
+          "text": "Step one. Find the ten traders who were right most often over two months.",
+          "dur": 4.222,
+          "at": 54.671
+        },
+        {
+          "id": "b4",
+          "text": "Step two. Follow them for the next two months.",
+          "dur": 2.764,
+          "at": 59.213
+        },
+        {
+          "id": "b5",
+          "text": "Each time one of them made a trade, we put in a pretend one hundred dollars, and took it out a week later.",
+          "dur": 5.006,
+          "at": 62.297
+        },
+        {
+          "id": "b6",
+          "text": "Sometimes we got back a little more. Sometimes a little less.",
+          "dur": 3.565,
+          "at": 67.623
+        },
+        {
+          "id": "b7",
+          "text": "They made twenty-six trades. Add up every win and every loss, and you end up seven dollars ahead. So, almost nothing.",
+          "dur": 7.427,
+          "at": 71.508
+        },
+        {
+          "id": "b8",
+          "text": "Now do the same with the fifty traders who post the most.",
+          "dur": 3.161,
+          "at": 79.255
+        },
+        {
+          "id": "b9",
+          "text": "That's almost two thousand trades, with a pretend hundred dollars in each. You end up three thousand six hundred dollars down.",
+          "dur": 6.738,
+          "at": 82.736
+        },
+        {
+          "id": "b10",
+          "text": "To compare them fairly, look at just one of those hundred dollars.",
+          "dur": 3.088,
+          "at": 89.794
+        },
+        {
+          "id": "b11",
+          "text": "With the top ten, on average, it became a hundred dollars and twenty-nine cents.",
+          "dur": 4.464,
+          "at": 93.202
+        },
+        {
+          "id": "b12",
+          "text": "With the busiest fifty, it became ninety-eight dollars and seventeen cents.",
+          "dur": 4.158,
+          "at": 97.986
+        },
+        {
+          "id": "b13",
+          "text": "So in this test, copying the busiest traders lost money. Copying the most accurate ones about broke even.",
+          "dur": 6.219,
+          "at": 102.464
+        }
+      ],
+      "from": 46.703,
+      "to": 109.433
+    },
+    {
+      "name": "Check",
+      "lines": [
+        {
+          "id": "k1",
+          "text": "Not sure about a post you saw? Paste the link.",
+          "dur": 2.642,
+          "at": 109.883
+        },
+        {
+          "id": "k2",
+          "text": "This trader says they are short a stock called STRC. So they're betting it goes down.",
+          "say": "This trader says they are short a stock called S T R C. So they're betting it goes down.",
+          "dur": 4.892,
+          "at": 112.845
+        },
+        {
+          "id": "k3",
+          "text": "One week later, that bet was losing one and a half percent.",
+          "dur": 3.453,
+          "at": 118.057
+        }
+      ],
+      "from": 109.433,
+      "to": 122.26
+    },
+    {
+      "name": "Wrapped",
+      "lines": [
+        {
+          "id": "r1",
+          "text": "Want to know one trader better? Trader Wrapped puts their whole year on one page.",
+          "dur": 4.352,
+          "at": 122.71
+        },
+        {
+          "id": "r2",
+          "text": "This one posted a hundred and twelve trades. About six in every ten made money.",
+          "dur": 5.053,
+          "at": 127.382
+        }
+      ],
+      "from": 122.26,
+      "to": 133.185
+    },
+    {
+      "name": "Play",
+      "lines": [
+        {
+          "id": "g1",
+          "text": "There's a game too. You see a real trade, but not who made it.",
+          "dur": 3.159,
+          "at": 133.635
+        },
+        {
+          "id": "g2",
+          "text": "Follow, if you think it made money. Fade, if you think it lost.",
+          "dur": 3.197,
+          "at": 137.114
+        },
+        {
+          "id": "g3",
+          "text": "Then you see the answer.",
+          "dur": 1.139,
+          "at": 140.631
+        }
+      ],
+      "from": 133.185,
+      "to": 142.52
+    },
+    {
+      "name": "Recap",
+      "lines": [
+        {
+          "id": "a1",
+          "text": "Every day, the recap shows what traders did in the last twenty-four hours.",
+          "dur": 4.299,
+          "at": 142.97
+        }
+      ],
+      "from": 142.52,
+      "to": 148.019
+    },
+    {
+      "name": "Talk",
+      "lines": [
+        {
+          "id": "t1",
+          "text": "And Talk versus Trade shows who does what they say.",
+          "dur": 2.654,
+          "at": 148.469
+        },
+        {
+          "id": "t2",
+          "text": "Traders shared two thousand opinions. Only about nine in every hundred turned into a trade within a week.",
+          "dur": 5.7,
+          "at": 151.443
+        }
+      ],
+      "from": 148.019,
+      "to": 157.893
+    },
+    {
+      "name": "Cards",
+      "lines": [
+        {
+          "id": "s1",
+          "text": "You can also save your results as a picture, and share them.",
+          "dur": 2.652,
+          "at": 158.343
+        }
+      ],
+      "from": 157.893,
+      "to": 161.745
+    },
+    {
+      "name": "End",
+      "lines": [
+        {
+          "id": "e1",
+          "text": "That's Pegasus. Before you copy a trader, check what they actually did.",
+          "dur": 3.934,
+          "at": 162.195
+        },
+        {
+          "id": "e2",
+          "text": "It's free, and it's not financial advice.",
+          "dur": 2.612,
+          "at": 166.449
+        }
+      ],
+      "from": 161.745,
+      "to": 169.811
+    }
+  ]
+}

@@ -163,16 +163,17 @@ A Render blueprint, [render.yaml](render.yaml), is kept as an alternative host.
 
 ## Demo
 
-A 92 second film made from the live site is in `video/`. The narration is in [video/src/narration.json](video/src/narration.json) and the shot list in [video/STORYBOARD.md](video/STORYBOARD.md).
+The demo film is in `video/`. It is a 2 minute 54 second explainer that uses real data and assumes you have never traded. The script is in [video/src/explainer/script.json](video/src/explainer/script.json) and the storyboard in [video/STORYBOARD.md](video/STORYBOARD.md).
 
-It comes in two cuts with the same shots, voice, music and live numbers. `Plain` is our own house style. `Motion` follows Remotion's agent skill, [remotion-best-practices](https://github.com/remotion-dev/skills): scene transitions, light leaks, spring easing, hand-drawn marks on the key numbers, and data drawn as graphics. The storyboard lists what each rule of the skill changed.
+There are also two faster 92 second cuts of the same site: `Plain`, in our own house style, and `Motion`, which follows Remotion's agent skill, [remotion-best-practices](https://github.com/remotion-dev/skills).
 
 To rebuild it:
 
 1. `cd video`, then `npm install`.
 2. `npm run capture -- https://pegasustrades.vercel.app` records clips, stills and `data.json` from the live site.
-3. `pip install edge-tts`, then `node scripts/voice.mjs` voices the narration `node scripts/score.mjs` writes the music, an original track made in code, and `node scripts/opening.mjs` writes the sound of the opening.
-4. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`, and the same with `Plain` for the other cut.
+3. `node capture/home-still.mjs https://pegasustrades.vercel.app` takes the picture of the home page.
+4. `pip install edge-tts`, then `node scripts/voice-explainer.mjs` records the voice. `node scripts/score-explainer.mjs` writes the music in code, and `node scripts/opening.mjs` writes the sound of the opening.
+5. `npx remotion render src/index.ts Explainer out/pegasus-explainer.mp4 --public-dir=capture/out`. The storyboard has the steps for the other two cuts.
 
 ## How the copy was written
 
