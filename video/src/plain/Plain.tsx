@@ -6,6 +6,7 @@ import { Caption, Mark, Slab, Words } from "../parts";
 import { C, FPS, SANS, clamp, easeOut, sec } from "../theme";
 import { CLIP, SHOTS, type ShotName } from "../timeline";
 import { Sound } from "../Sound";
+import { WithOpening } from "../Opening";
 
 /**
  * The cut made without the motion skill: the house style from the first film.
@@ -166,7 +167,7 @@ function render(name: ShotName, film: Film, dur: number) {
 export function Plain({ film }: { film: Film | null }) {
   if (!film) return <AbsoluteFill style={{ background: C.ink }} />;
   return (
-    <AbsoluteFill style={{ background: C.ink }}>
+    <WithOpening>
       {SHOTS.map((s) => {
         const dur = sec(s.to - s.from);
         return (
@@ -176,6 +177,6 @@ export function Plain({ film }: { film: Film | null }) {
         );
       })}
       <Sound />
-    </AbsoluteFill>
+    </WithOpening>
   );
 }

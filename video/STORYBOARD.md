@@ -1,6 +1,6 @@
 # Pegasus demo film: storyboard
 
-A 90 second film of Pegasus, made from the live site and Centaur's live data on the day it was captured.
+A 92 second film of Pegasus, made from the live site and Centaur's live data on the day it was captured.
 It comes in two cuts with the same shots, narration, music and numbers. Only the motion differs.
 
 - **Plain** (`Plain` composition): the house style from the first film. Footage on a tilted slab,
@@ -25,6 +25,12 @@ Both are 1920 x 1080 at 60 fps, H.264 with AAC audio.
 The Motion cut also draws some data as graphics: the two backtest curves, the long and short bars for each
 holding, three Follow or Fade cards that flip to their 7-day result, and a grid of 2,000 dots with the
 views that became trades lit up.
+
+## Opening
+
+Both cuts open on the site's loader for 2.4 seconds: the Pegasus gallops over a row of candles, flies off,
+and three bars in the colours of the mark wipe across to uncover the first shot. It is drawn in
+`src/Opening.tsx`, with its own sound from `scripts/opening.mjs`. The times below count from the end of the opening.
 
 ## Shot list
 
@@ -59,6 +65,6 @@ From `video/`, with the site running or deployed:
 
 1. `node capture/record.mjs https://pegasustrades.vercel.app` records the clips, cards and `data.json` into `capture/out/`.
 2. `node scripts/voice.mjs` voices the narration with edge-tts (set `EDGE_TTS` to its path if it is not on PATH).
-3. `node scripts/score.mjs` writes the music.
+3. `node scripts/score.mjs` writes the music, and `node scripts/opening.mjs` the sound of the opening.
 4. `npx remotion render src/index.ts Plain out/pegasus-plain.mp4 --public-dir=capture/out`
 5. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`

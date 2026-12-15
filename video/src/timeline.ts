@@ -17,6 +17,9 @@ export const SHOTS = [
 export type ShotName = (typeof SHOTS)[number]["name"];
 export const TOTAL_SECONDS = 90;
 
+/** The loader plays for this long before the shot list starts. Shots, narration and score keep their own clock. */
+export const OPENING_SECONDS = 2.4;
+
 /** Where each tool's capture starts showing results, in clip seconds (the first two seconds are a blank page). */
 export const CLIP = {
   home: { src: "clips/01-home.mp4", from: 2.3 },

@@ -163,7 +163,7 @@ A Render blueprint, [render.yaml](render.yaml), is kept as an alternative host.
 
 ## Demo
 
-A 90 second film made from the live site is in `video/`. The narration is in [video/src/narration.json](video/src/narration.json) and the shot list in [video/STORYBOARD.md](video/STORYBOARD.md).
+A 92 second film made from the live site is in `video/`. The narration is in [video/src/narration.json](video/src/narration.json) and the shot list in [video/STORYBOARD.md](video/STORYBOARD.md).
 
 It comes in two cuts with the same shots, voice, music and live numbers. `Plain` is our own house style. `Motion` follows Remotion's agent skill, [remotion-best-practices](https://github.com/remotion-dev/skills): scene transitions, light leaks, spring easing, hand-drawn marks on the key numbers, and data drawn as graphics. The storyboard lists what each rule of the skill changed.
 
@@ -171,7 +171,7 @@ To rebuild it:
 
 1. `cd video`, then `npm install`.
 2. `npm run capture -- https://pegasustrades.vercel.app` records clips, stills and `data.json` from the live site.
-3. `pip install edge-tts`, then `node scripts/voice.mjs` voices the narration and `node scripts/score.mjs` writes the music, an original track made in code.
+3. `pip install edge-tts`, then `node scripts/voice.mjs` voices the narration `node scripts/score.mjs` writes the music, an original track made in code, and `node scripts/opening.mjs` writes the sound of the opening.
 4. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`, and the same with `Plain` for the other cut.
 
 ## How the copy was written

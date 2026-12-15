@@ -13,6 +13,7 @@ import { Mark } from "../parts";
 import { C, MONO, SANS, sec } from "../theme";
 import { CLIP, SHOTS, type ShotName } from "../timeline";
 import { Sound } from "../Sound";
+import { WithOpening } from "../Opening";
 
 /**
  * The cut made with Remotion's remotion-best-practices skill (remotion-dev/skills).
@@ -567,7 +568,7 @@ function scene(name: ShotName, film: Film) {
 export function Motion({ film }: { film: Film | null }) {
   if (!film) return <AbsoluteFill style={{ background: C.ink }} />;
   return (
-    <AbsoluteFill style={{ background: C.ink }}>
+    <WithOpening>
       <TransitionSeries>
         {SHOTS.flatMap((s) => {
           const cut = CUTS[s.name];
@@ -590,6 +591,6 @@ export function Motion({ film }: { film: Film | null }) {
         })}
       </TransitionSeries>
       <Sound />
-    </AbsoluteFill>
+    </WithOpening>
   );
 }
