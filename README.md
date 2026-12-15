@@ -163,7 +163,7 @@ A Render blueprint, [render.yaml](render.yaml), is kept as an alternative host.
 
 ## Demo
 
-The demo film is in `video/`. It is a 2 minute 54 second explainer that uses real data and assumes you have never traded. The script is in [video/src/explainer/script.json](video/src/explainer/script.json) and the storyboard in [video/STORYBOARD.md](video/STORYBOARD.md).
+**[Watch the demo film](video/pegasus-explainer.mp4)**. It is a 2 minute 54 second explainer that uses real data and assumes you have never traded. The script is in [video/src/explainer/script.json](video/src/explainer/script.json) and the storyboard in [video/STORYBOARD.md](video/STORYBOARD.md).
 
 There are also two faster 92 second cuts of the same site: `Plain`, in our own house style, and `Motion`, which follows Remotion's agent skill, [remotion-best-practices](https://github.com/remotion-dev/skills).
 
