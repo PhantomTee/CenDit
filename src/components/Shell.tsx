@@ -391,8 +391,10 @@ export function TopBar({ sample }: { sample: boolean }) {
         )}
         <span className="tick-inline">
           <i className={`dot ${sample ? "sample" : "live"}`} aria-hidden="true" />
-          {sample ? "Sample data" : "Live"}
-          <span className="hide-phone">{sample ? ", not live" : " Centaur data"}</span>
+          <span>
+            {sample ? "Sample" : "Live"}
+            <span className="hide-phone">{sample ? " data, not live" : " Centaur data"}</span>
+          </span>
         </span>
       </div>
       <div className="end">
