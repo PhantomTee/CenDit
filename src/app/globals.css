@@ -115,6 +115,9 @@ p { margin: .4rem 0; max-width: 80ch; }
 .rail .spacer { flex: 1; }
 
 .topbar { position: sticky; top: 0; z-index: 30; height: var(--top); display: flex; align-items: center; gap: 1.4rem; padding: 0 1.1rem; background: var(--ink); border-bottom: 1px solid var(--rule); }
+.topbar .back { display: inline-flex; align-items: center; gap: .25rem; min-height: 2rem; padding: 0 .7rem 0 .4rem; border: 1px solid var(--rule); border-radius: var(--r-tile); color: var(--text); font-size: .85rem; text-decoration: none; white-space: nowrap; }
+.topbar .back:hover { border-color: var(--rule-strong); background: var(--slab); }
+.topbar .back svg { width: 16px; height: 16px; }
 .topbar .brand { font-weight: 600; letter-spacing: -0.01em; color: var(--text); text-decoration: none; white-space: nowrap; }
 .ticks { display: flex; align-items: center; gap: 1.5rem; min-width: 0; overflow-x: auto; scrollbar-width: none; flex: 1; }
 .ticks::-webkit-scrollbar { display: none; }
@@ -511,6 +514,22 @@ kbd { font-family: var(--mono); font-size: .7rem; color: var(--quiet); border: 1
 .hero form { display: flex; gap: .5rem; flex-wrap: wrap; }
 .hero form input { flex: 1 1 16rem; font-size: 1rem; padding: .6rem .8rem; }
 @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+
+/* Landing page: the three steps from a post to an answer, divided by rules like the rest of the app. */
+.how { margin: 0 0 1.2rem; }
+.how ol { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); counter-reset: step; }
+.how li { counter-increment: step; display: flex; flex-direction: column; padding: 0 1.2rem; border-left: 1px solid var(--rule); }
+.how li:first-child { padding-left: 0; border-left: 0; }
+.how h3 { margin: 0 0 .3rem; font-size: 1.02rem; font-weight: 600; letter-spacing: -.01em; }
+.how h3::before { content: counter(step); font-family: var(--mono); color: var(--signal); margin-right: .55rem; }
+.how li p { margin: 0 0 .7rem; color: var(--quiet); font-size: .9rem; max-width: 44ch; }
+.how .eg { margin-top: auto; padding: .5rem .7rem; background: var(--well); border-radius: var(--r-tile); font-size: .85rem; overflow-wrap: anywhere; }
+.how .p-note b { color: var(--text); }
+@media (max-width: 900px) {
+  .how ol { grid-template-columns: 1fr; }
+  .how li, .how li:first-child { padding: .8rem 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .how li:first-child { border-top: 0; padding-top: 0; }
+}
 
 .wrapped { display: grid; gap: .75rem; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .wrapped > .card { grid-column: span 2; }

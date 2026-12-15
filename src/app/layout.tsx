@@ -15,7 +15,7 @@ const jbmono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbmono", d
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: "Pegasus - See what the traders you follow actually did",
-  description: "Seven tools on Centaur's verified trade data: check your portfolio, backtest copying, check a post, Trader Wrapped, Follow or Fade, the daily recap and Talk vs Trade.",
+  description: "Pegasus is a free website that looks up the trades people post on X and Telegram and shows how they turned out. Check your portfolio, backtest copying, check a post, Trader Wrapped, Follow or Fade, the daily recap and Talk vs Trade.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };

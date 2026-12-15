@@ -320,6 +320,33 @@ function TabBar({ sample }: { sample: boolean }) {
 const fmtUtc = (iso: string) => `${iso.slice(11, 16)} UTC`;
 
 /** Last 24 hours of Centaur activity, from the same read as the Daily Recap screen. */
+/**
+ * Goes to the page the visitor came from. Someone who landed here from a shared link has no earlier
+ * Pegasus page, so it takes them home instead of off the site. It is a plain link to the home page
+ * underneath, so it still works before the script loads.
+ */
+function BackLink() {
+  if (usePathname() === "/") return null;
+  return (
+    <a
+      className="back"
+      href="/"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const from = document.referrer;
+        if (window.history.length < 2 || !from || new URL(from).origin !== window.location.origin) return;
+        e.preventDefault();
+        window.history.back();
+      }}
+    >
+      <svg viewBox="0 0 24 24" {...S} aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+      Back
+    </a>
+  );
+}
+
 export function TopBar({ sample }: { sample: boolean }) {
   const [r, setR] = useState<{ data: RecapLite; fetchedAt: string } | null>(null);
   useEffect(() => {
@@ -335,6 +362,7 @@ export function TopBar({ sample }: { sample: boolean }) {
   const top = r?.data.piledInto[0];
   return (
     <header className="topbar">
+      <BackLink />
       <a className="brand" href="/">
         Pegasus
       </a>
@@ -343,7 +371,7 @@ export function TopBar({ sample }: { sample: boolean }) {
           <span className="k">Trades, 24h</span>
           <span className="v">{r ? r.data.events : "--"}</span>
         </div>
-        <div className="tick">
+        <div className="tick hide-phone">
           <span className="k">Traders</span>
           <span className="v">{r ? r.data.traders : "--"}</span>
         </div>
@@ -363,7 +391,8 @@ export function TopBar({ sample }: { sample: boolean }) {
         )}
         <span className="tick-inline">
           <i className={`dot ${sample ? "sample" : "live"}`} aria-hidden="true" />
-          {sample ? "Sample data, not live" : "Live Centaur data"}
+          {sample ? "Sample data" : "Live"}
+          <span className="hide-phone">{sample ? ", not live" : " Centaur data"}</span>
         </span>
       </div>
       <div className="end">

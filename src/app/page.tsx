@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ICONS } from "@/components/Shell";
 import { fmtTime, useApi } from "@/components/ui";
-import { SplitBar } from "@/components/pegasus";
+import { Side, SplitBar } from "@/components/pegasus";
 import type { RecapData } from "@/lib/pegasus/service";
 
 const TOOLS = [
@@ -15,17 +15,71 @@ const TOOLS = [
   { href: "/talk", icon: "talk", name: "Talk vs Trade", q: "Do they trade what they post?", what: "How often a posted opinion turned into a real position within a week." },
 ] as const;
 
+type Call = RecapData["latest"][number];
+
+const DID: Record<string, string> = { open: "opened", increase: "added to", decrease: "cut", close: "closed" };
+
+/** What Pegasus does, in order, shown on the newest call in the feed that links to its post. */
+function HowItWorks({ call }: { call: Call | undefined }) {
+  const where = call?.url && new URL(call.url).hostname.endsWith("t.me") ? "Telegram" : "X";
+  return (
+    <section className="card how" aria-labelledby="how">
+      <div className="card-head">
+        <h2 id="how">How it works</h2>
+        {call && <span className="meta">Shown on a call from the last 24 hours</span>}
+      </div>
+      <ol>
+        <li>
+          <h3>A trader posts a trade</h3>
+          <p>They say in public, on X or Telegram, what they bought or sold.</p>
+          {call?.url && (
+            <div className="eg">
+              <a href={`/wrapped/${call.traderId}`}>{call.trader}</a> posted on {where}, {fmtTime(call.at)}.{" "}
+              <a href={call.url} target="_blank" rel="noopener noreferrer">
+                See the post
+              </a>
+            </div>
+          )}
+        </li>
+        <li>
+          <h3>Centaur records it</h3>
+          <p>Centaur is the data service behind Pegasus. It reads the post, logs the trade and follows the price after it.</p>
+          {call && (
+            <div className="eg">
+              <Side d={call.direction} /> <b className="mono">{call.symbol}</b> {DID[call.type] ?? call.type}
+            </div>
+          )}
+        </li>
+        <li>
+          <h3>Pegasus answers your question</h3>
+          <p>Did they take the trade? Did it make money? Are they on your side? Each tool below answers one.</p>
+          {call?.url && (
+            <div className="eg">
+              <a href={`/check?url=${encodeURIComponent(call.url)}`}>Check this post in Pegasus</a>
+            </div>
+          )}
+        </li>
+      </ol>
+      <p className="p-note">
+        <b>Long</b> means they profit if the price goes up. <b>Short</b> means they profit if it goes down.
+      </p>
+    </section>
+  );
+}
+
 export default function Home() {
   const [h, setH] = useState("");
   const recap = useApi<RecapData>("/api/recap");
   const top = recap.state === "ok" ? recap.data.piledInto.slice(0, 4) : [];
+  const latest = recap.state === "ok" ? recap.data.latest.filter((c) => c.url) : [];
+  const call = latest.find((c) => c.type === "open") ?? latest[0];
   return (
     <>
       <section className="hero">
         <div className="card" style={{ padding: "1.4rem 1.4rem 1.3rem" }}>
-          <h1>See what the traders you follow actually did.</h1>
+          <h1>Pegasus shows what the traders you follow actually did.</h1>
           <p className="lede">
-            Pegasus reads Centaur&apos;s record of public trade calls on X and Telegram, then answers the questions a follower has: am I on the right side, would copying have worked, and did they really take that trade.
+            Traders post their trades on X and Telegram. Pegasus is a free website that looks those trades up and shows you who made them, which way they bet, and how they turned out. Stocks and crypto, no account needed.
           </p>
           <form
             onSubmit={(e) => {
@@ -64,7 +118,9 @@ export default function Home() {
         </a>
       </section>
 
-      <h2>Seven tools on one record</h2>
+      <HowItWorks call={call} />
+
+      <h2>What you can do here</h2>
       <div className="hub">
         {TOOLS.map((t) => (
           <a key={t.href} className="card" href={t.href}>
