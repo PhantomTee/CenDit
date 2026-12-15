@@ -323,7 +323,7 @@ function Check({ film }: { film: Film }) {
             {c.text.slice(0, Math.round(interpolate(f, [30, 80], [0, c.text.length], clamp)))}
           </div>
         </div>
-        <div style={{ fontFamily: SANS, fontSize: 110, fontWeight: 700, letterSpacing: "-0.035em", lineHeight: 1 }}>
+        <div style={{ fontFamily: SANS, fontSize: 110, fontWeight: 700, letterSpacing: "-0.035em", lineHeight: 1, color: C.text }}>
           <Num to={c.trades.length} at={90} dur={30} /> trades
         </div>
         <Body text="Centaur read from that one post." at={110} />
