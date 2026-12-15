@@ -24,14 +24,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const sample = dataMode() === "sample";
   return (
     <html lang="en" className={`${geist.variable} ${jbmono.variable}`} suppressHydrationWarning>
-      <head>
+      <body>
+        {/*
+          These run before anything below them is painted. They sit in <body>, not <head>: webpack removes
+          its own <script> tags from <head> as chunks load, and when that happened while React was walking
+          <head> to reach these, hydration failed (error 418) and the whole page was drawn again.
+        */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
         <noscript>
           <style>{".intro{display:none}"}</style>
         </noscript>
-      </head>
-      <body>
         <Intro />
         <a className="skip" href="#main">
           Skip to content
