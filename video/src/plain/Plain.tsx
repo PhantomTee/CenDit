@@ -74,7 +74,7 @@ function End({ film }: { film: Film }) {
         <Words text="Pegasus" at={16} size={110} weight={700} />
       </div>
       <Words text="See what the traders you follow actually did." at={50} size={46} weight={500} />
-      <Words text="cendit.vercel.app" at={90} size={40} weight={600} color={C.signal} />
+      <Words text="pegasustrades.vercel.app" at={90} size={40} weight={600} color={C.signal} />
       <div style={{ position: "absolute", bottom: 70, fontFamily: SANS, fontSize: 24, color: C.quiet, opacity: interpolate(f, [110, 140], [0, 1], clamp) }}>
         Built on {film.live ? "live " : ""}Centaur data, captured {film.capturedAt.slice(0, 10)}. Not financial advice.
       </div>

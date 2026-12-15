@@ -4,7 +4,7 @@ See what the traders you follow actually did.
 
 Pegasus reads Centaur's record of public trade calls on X and Telegram and answers the questions a follower has. Am I on the same side as the traders I follow? Would copying the best of them have paid? Did they really take the trade they posted? It is one site with seven tools, all on live Centaur data.
 
-Live: https://cendit.vercel.app
+Live: https://pegasustrades.vercel.app
 
 Repository: https://github.com/PhantomTee/CenDit
 
@@ -12,13 +12,13 @@ Repository: https://github.com/PhantomTee/CenDit
 
 | Tool | The question it answers | What you do |
 |---|---|---|
-| [Portfolio Check](https://cendit.vercel.app/portfolio) | Are the traders I follow with me or against me? | Type your tickers. For each one you see how many tracked traders hold it long and short right now, who they are, the latest trades on it, and how long and short calls on it did over the last 180 days. |
-| [Copy Backtest](https://cendit.vercel.app/backtest) | Would copying the top traders have paid? | Choose how to pick traders (win rate, average, median or Sharpe), how many, how long to hold and which side. Pegasus picks on one period and replays their calls in the next period, $100 a call, against the 50 most active traders. |
-| [Check a Post](https://cendit.vercel.app/check) | Did they actually take this trade? | Paste a link to a post on X or Telegram. You get the trade Centaur read from it, its 1D, 7D and 30D returns, whether it is still open, and the trader's record on that asset. |
-| [Trader Wrapped](https://cendit.vercel.app/wrapped) | What did this trader's year look like? | Pick or search a trader. You get their calls this year, win rate, best and worst call, favourite asset, longest winning streak, longest hold, busiest month and a persona from fixed rules. |
-| [Follow or Fade](https://cendit.vercel.app/play) | Can you tell a good call from a bad one? | Ten real calls a day, at least a week old, with the trader hidden. You choose follow or fade, then see the 7D result and who made the call. Everyone gets the same round on the same day. |
-| [Daily Recap](https://cendit.vercel.app/recap) | What did traders do in the last 24 hours? | Trades read, traders active, what they opened and closed per asset, and the latest calls with links to the posts. |
-| [Talk vs Trade](https://cendit.vercel.app/talk) | Do they trade what they post? | How often a trade view (an opinion with no position) became a real position on the same asset and side within 7 days, per trader and per asset. |
+| [Portfolio Check](https://pegasustrades.vercel.app/portfolio) | Are the traders I follow with me or against me? | Type your tickers. For each one you see how many tracked traders hold it long and short right now, who they are, the latest trades on it, and how long and short calls on it did over the last 180 days. |
+| [Copy Backtest](https://pegasustrades.vercel.app/backtest) | Would copying the top traders have paid? | Choose how to pick traders (win rate, average, median or Sharpe), how many, how long to hold and which side. Pegasus picks on one period and replays their calls in the next period, $100 a call, against the 50 most active traders. |
+| [Check a Post](https://pegasustrades.vercel.app/check) | Did they actually take this trade? | Paste a link to a post on X or Telegram. You get the trade Centaur read from it, its 1D, 7D and 30D returns, whether it is still open, and the trader's record on that asset. |
+| [Trader Wrapped](https://pegasustrades.vercel.app/wrapped) | What did this trader's year look like? | Pick or search a trader. You get their calls this year, win rate, best and worst call, favourite asset, longest winning streak, longest hold, busiest month and a persona from fixed rules. |
+| [Follow or Fade](https://pegasustrades.vercel.app/play) | Can you tell a good call from a bad one? | Ten real calls a day, at least a week old, with the trader hidden. You choose follow or fade, then see the 7D result and who made the call. Everyone gets the same round on the same day. |
+| [Daily Recap](https://pegasustrades.vercel.app/recap) | What did traders do in the last 24 hours? | Trades read, traders active, what they opened and closed per asset, and the latest calls with links to the posts. |
+| [Talk vs Trade](https://pegasustrades.vercel.app/talk) | Do they trade what they post? | How often a trade view (an opinion with no position) became a real position on the same asset and side within 7 days, per trader and per asset. |
 
 Wrapped, Portfolio Check and Daily Recap each have a share card: a 1200 x 630 PNG that shows as the link preview on X and Telegram, with a Download PNG button. Ctrl K (Cmd K on a Mac) finds any trader in Centaur's directory and opens their Wrapped.
 
@@ -157,7 +157,7 @@ The live site runs on Vercel. The project is connected to this repository, so ev
 
 1. Add the key once: `vercel env add CENTAUR_API_KEY --environment production --sensitive` (`vercel.cmd` in Windows PowerShell). Type the key at the prompt.
 2. Push a commit or run `vercel deploy --prod`.
-3. Open `https://cendit.vercel.app/api/health`. It should show `"mode": "live"` and `"keyConfigured": true`.
+3. Open `https://pegasustrades.vercel.app/api/health`. It should show `"mode": "live"` and `"keyConfigured": true`.
 
 A Render blueprint, [render.yaml](render.yaml), is kept as an alternative host.
 
@@ -170,7 +170,7 @@ It comes in two cuts with the same shots, voice, music and live numbers. `Plain`
 To rebuild it:
 
 1. `cd video`, then `npm install`.
-2. `npm run capture -- https://cendit.vercel.app` records clips, stills and `data.json` from the live site.
+2. `npm run capture -- https://pegasustrades.vercel.app` records clips, stills and `data.json` from the live site.
 3. `pip install edge-tts`, then `node scripts/voice.mjs` voices the narration and `node scripts/score.mjs` writes the music, an original track made in code.
 4. `npx remotion render src/index.ts Motion out/pegasus-motion.mp4 --public-dir=capture/out`, and the same with `Plain` for the other cut.
 

@@ -41,7 +41,7 @@ views that became trades lit up.
 | 64.2 to 70.5 | Daily Recap | 93 trades from 39 traders in the past day. | Counts for the last 24 hours |
 | 70.5 to 79 | Talk vs Trade | Of the last 2,000 opinions traders posted, 177 became a trade within a week. | The share that followed through |
 | 79 to 84 | Cards | Every answer is a card you can share. | The Wrapped, Portfolio and Recap cards |
-| 84 to 90 | End | Pegasus. See what the traders you follow actually did. Not financial advice. | Name, line, cendit.vercel.app |
+| 84 to 90 | End | Pegasus. See what the traders you follow actually did. Not financial advice. | Name, line, pegasustrades.vercel.app |
 
 The numbers above are from the capture of 14 Dec 2026. A new capture changes them on screen. The narration
 text in `src/narration.json` is written by hand, so check it against `capture/out/data.json` after recapturing.
@@ -57,7 +57,7 @@ text in `src/narration.json` is written by hand, so check it against `capture/ou
 
 From `video/`, with the site running or deployed:
 
-1. `node capture/record.mjs https://cendit.vercel.app` records the clips, cards and `data.json` into `capture/out/`.
+1. `node capture/record.mjs https://pegasustrades.vercel.app` records the clips, cards and `data.json` into `capture/out/`.
 2. `node scripts/voice.mjs` voices the narration with edge-tts (set `EDGE_TTS` to its path if it is not on PATH).
 3. `node scripts/score.mjs` writes the music.
 4. `npx remotion render src/index.ts Plain out/pegasus-plain.mp4 --public-dir=capture/out`

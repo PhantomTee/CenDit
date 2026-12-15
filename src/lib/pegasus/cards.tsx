@@ -27,7 +27,7 @@ const C = {
 };
 const SANS = "Geist";
 const MONO = "JetBrains Mono";
-const URL_TEXT = "cendit.vercel.app";
+const URL_TEXT = "pegasustrades.vercel.app";
 
 type CardFont = { name: string; data: ArrayBuffer; weight: 400 | 500 | 600 | 700 | 800; style: "normal" };
 const FONT_FILES: [string, string, CardFont["weight"]][] = [

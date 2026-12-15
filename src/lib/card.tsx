@@ -39,7 +39,7 @@ const BAND: Record<Band, { color: string; word: string; tint: string }> = {
 };
 const SANS = "Geist";
 const MONO = "JetBrains Mono";
-const URL_TEXT = "cendit.vercel.app";
+const URL_TEXT = "pegasustrades.vercel.app";
 
 /* ------------------------------ Fonts ------------------------------ */
 

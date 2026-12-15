@@ -156,7 +156,7 @@ export function SplitCard({ film }: { film: Film }) {
       >
         <Img src={staticFile("stills/card-split.png")} style={{ width: "100%", height: "100%" }} />
       </div>
-      <Caption lines={["Share any asset's split.", `cendit.vercel.app/map/${sym} draws its own preview card.`]} at={30} gap={30} size={50} />
+      <Caption lines={["Share any asset's split.", `pegasustrades.vercel.app/map/${sym} draws its own preview card.`]} at={30} gap={30} size={50} />
     </AbsoluteFill>
   );
 }
@@ -265,7 +265,7 @@ export function End({ film }: { film: Film }) {
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, top: 430, display: "flex", justifyContent: "center", alignItems: "center", gap: 36, opacity: swap, transform: `translateY(${(1 - swap) * 20}px)` }}>
         <Mark size={110} />
-        <span style={{ ...num, fontSize: 96, fontWeight: 700, color: C.text, letterSpacing: "-0.03em" }}>cendit.vercel.app</span>
+        <span style={{ ...num, fontSize: 96, fontWeight: 700, color: C.text, letterSpacing: "-0.03em" }}>pegasustrades.vercel.app</span>
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, top: 610, display: "flex", flexDirection: "column", alignItems: "center", gap: 22 }}>
         <div style={{ fontFamily: SANS, fontSize: 48, fontWeight: 600, color: C.text, opacity: interpolate(f, [170, 200], [0, 1], clamp) }}>Do not copy the headline. Audit the trader.</div>

@@ -518,7 +518,7 @@ function End({ film }: { film: Film }) {
       <Rise text="See what the traders you follow actually did." at={60} size={60} weight={600} stagger={3} />
       <div style={{ fontFamily: MONO, fontSize: 52, fontWeight: 700, color: C.signal, opacity: interpolate(f, [100, 120], [0, 1], clamp) }}>
         <Highlight color="rgba(91,155,255,0.18)" progress={interpolate(f, [120, 150], [0, 1], clamp)}>
-          cendit.vercel.app
+          pegasustrades.vercel.app
         </Highlight>
       </div>
       <div style={{ position: "absolute", bottom: 120, fontFamily: SANS, fontSize: 32, color: C.quiet, opacity: interpolate(f, [140, 170], [0, 1], clamp) }}>
