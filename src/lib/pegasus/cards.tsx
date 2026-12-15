@@ -88,7 +88,7 @@ function Frame({ kind, footer, children }: { kind: string; footer: string; child
       </div>
       {children}
       <div style={{ display: "flex", alignItems: "flex-end", marginTop: "auto", paddingTop: 16, borderTop: `1px solid ${C.rule}` }}>
-        <div style={{ display: "flex", fontSize: 17, color: C.quiet, maxWidth: 820, lineHeight: 1.4 }}>{footer}</div>
+        <div style={{ display: "flex", fontSize: 17, color: C.quiet, maxWidth: 730, lineHeight: 1.4 }}>{footer}</div>
         <div style={{ display: "flex", marginLeft: "auto", fontFamily: MONO, fontSize: 22, fontWeight: 700 }}>{URL_TEXT}</div>
       </div>
     </div>
