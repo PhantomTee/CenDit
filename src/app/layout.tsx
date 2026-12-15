@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { dataMode } from "@/lib/centaur/client";
 import { Geist, JetBrains_Mono } from "next/font/google";
+import { Intro } from "@/components/Intro";
+import { INTRO_SCRIPT } from "@/lib/intro";
 import { Rail, THEME_SCRIPT, TopBar } from "@/components/Shell";
 import { siteUrl } from "@/lib/site";
 
@@ -24,8 +26,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${geist.variable} ${jbmono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
+        <noscript>
+          <style>{".intro{display:none}"}</style>
+        </noscript>
       </head>
       <body>
+        <Intro />
         <a className="skip" href="#main">
           Skip to content
         </a>

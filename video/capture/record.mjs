@@ -206,6 +206,8 @@ async function startCapture(page, size) {
 async function record(browser, list) {
   for (const s of list) {
     const ctx = await browser.newContext({ viewport: DESKTOP });
+    // The film shows the tools, so recordings skip the site loader.
+    await ctx.addInitScript(() => sessionStorage.setItem("pegasus-intro", "1"));
     await ctx.addInitScript(() => {
       localStorage.setItem("ca-theme", "dark");
       for (const k of Object.keys(localStorage)) if (k.startsWith("pegasus-play")) localStorage.removeItem(k);

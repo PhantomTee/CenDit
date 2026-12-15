@@ -538,3 +538,67 @@ kbd { font-family: var(--mono); font-size: .7rem; color: var(--quiet); border: 1
 .post-quote { border-left: 3px solid var(--signal); padding: .5rem .9rem; margin: .6rem 0; background: var(--well); border-radius: 0 var(--r-tile) var(--r-tile) 0; white-space: pre-wrap; }
 .share-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .p-note { font-size: .8rem; color: var(--quiet); margin: .6rem 0 0; max-width: 80ch; }
+
+/*
+ * The Pegasus loader (components/Intro.tsx). One beat drives the gallop and the wing. On leaving, the
+ * horse flies off and the page is uncovered by a sheet cut at the slant of the mark, with the mark's
+ * three bars trailing behind it. Only transforms and opacity move.
+ */
+.intro { --beat: 680ms; --slant: 18.43deg; position: fixed; inset: 0; z-index: 100; overflow: hidden; animation: in-failsafe 1ms 6s both; }
+[data-intro="seen"] .intro { display: none; }
+.intro-sheet { position: absolute; top: 0; bottom: 0; left: -18vh; right: -18vh; background: var(--ink); transform: skewX(calc(-1 * var(--slant))); }
+.intro-sheet i { position: absolute; top: 0; bottom: 0; width: 5vw; background: var(--signal); }
+.intro-sheet i:nth-child(1) { right: calc(100% + 2vw); }
+.intro-sheet i:nth-child(2) { right: calc(100% + 9vw); background: color-mix(in srgb, var(--signal) 75%, var(--ink)); }
+.intro-sheet i:nth-child(3) { right: calc(100% + 16vw); background: var(--long); }
+.intro-fly { position: absolute; inset: 0; display: grid; place-items: center; animation: in-appear .24s ease-out both; }
+.intro-fly svg { width: min(64vw, 420px); overflow: visible; }
+/* A passing candle chart, for speed. It is decoration: it carries no prices and no direction colours. */
+.intro-track { position: absolute; left: 0; right: -240px; top: calc(50% + min(26vw, 172px)); height: 72px; background: var(--rule-strong); opacity: .8; animation: in-track calc(var(--beat) * 1.5) linear infinite;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='72'%3E%3Cpath d='M8 30h10v24H8zM12 22h2v40h-2zM38 22h10v18H38zM42 14h2v34h-2zM68 28h10v28H68zM72 20h2v42h-2zM98 38h10v20H98zM102 30h2v36h-2zM128 24h10v26h-10zM132 12h2v46h-2zM158 14h10v20h-10zM162 4h2v40h-2zM188 20h10v22h-10zM192 12h2v38h-2zM218 32h10v16h-10zM222 24h2v32h-2z'/%3E%3C/svg%3E") repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='72'%3E%3Cpath d='M8 30h10v24H8zM12 22h2v40h-2zM38 22h10v18H38zM42 14h2v34h-2zM68 28h10v28H68zM72 20h2v42h-2zM98 38h10v20H98zM102 30h2v36h-2zM128 24h10v26h-10zM132 12h2v46h-2zM158 14h10v20h-10zM162 4h2v40h-2zM188 20h10v22h-10zM192 12h2v38h-2zM218 32h10v16h-10zM222 24h2v32h-2z'/%3E%3C/svg%3E") repeat-x; }
+
+.in-near { fill: var(--text); }
+.in-far { fill: color-mix(in srgb, var(--text) 32%, var(--ink)); }
+.in-fig, .in-tail, .in-neck, .in-hip, .in-hock, .in-shoulder, .in-knee, .in-bar { transform-box: view-box; animation: var(--beat) ease-in-out infinite; }
+.in-fig { transform-origin: 200px 165px; animation-name: in-bob; }
+.in-tail { transform-origin: 124px 150px; animation-name: in-tail; }
+.in-neck { transform-origin: 226px 160px; animation-name: in-neck; }
+.in-hip { transform-origin: 146px 168px; animation-name: in-hip; }
+.in-hock { transform-origin: 141px 222px; animation-name: in-hock; }
+.in-shoulder { transform-origin: 240px 178px; animation-name: in-shoulder; }
+.in-knee { transform-origin: 241px 222px; animation-name: in-knee; }
+.in-far .in-hip, .in-far .in-hock, .in-far .in-shoulder, .in-far .in-knee { animation-delay: calc(var(--beat) * -.86); }
+.in-bar { animation-timing-function: cubic-bezier(.4, 0, .35, 1); }
+.in-bar1 { fill: var(--signal); transform-origin: 3.7px 18px; animation-name: in-bar1; animation-delay: calc(var(--beat) * -.94); }
+.in-bar2 { fill: color-mix(in srgb, var(--signal) 75%, var(--ink)); transform-origin: 9.1px 18px; animation-name: in-bar2; animation-delay: calc(var(--beat) * -.97); }
+.in-bar3 { fill: var(--long); transform-origin: 14.6px 18px; animation-name: in-bar3; }
+
+.intro-leave { pointer-events: none; }
+.intro-leave .intro-fly { animation: in-away .62s cubic-bezier(.5, 0, .9, .55) both; }
+.intro-leave .intro-sheet { animation: in-wipe .78s .1s cubic-bezier(.6, 0, .35, 1) both; }
+.intro-leave .intro-track { opacity: 0; transition: opacity .12s; }
+
+@keyframes in-failsafe { to { visibility: hidden; } }
+@keyframes in-appear { from { opacity: 0; } }
+@keyframes in-away { to { transform: translate(110vw, -14vh) rotate(-7deg); } }
+@keyframes in-wipe { to { transform: translateX(calc(124vw + 36vh)) skewX(calc(-1 * var(--slant))); } }
+@keyframes in-track { to { transform: translateX(-240px); } }
+@keyframes in-bob { 0%, 100% { transform: translateY(-7px) rotate(-2deg); } 50% { transform: translateY(9px) rotate(2deg); } }
+@keyframes in-tail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(12deg); } }
+@keyframes in-neck { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(-4deg); } }
+@keyframes in-hip { 0%, 100% { transform: rotate(52deg); } 50% { transform: rotate(-38deg); } }
+@keyframes in-hock { 0%, 100% { transform: rotate(6deg); } 50% { transform: rotate(52deg); } }
+@keyframes in-shoulder { 0%, 100% { transform: rotate(-64deg); } 50% { transform: rotate(22deg); } }
+@keyframes in-knee { 0%, 100% { transform: rotate(10deg); } 50% { transform: rotate(72deg); } }
+@keyframes in-bar1 { 0%, 100% { transform: none; } 50% { transform: translate(5.2px, .4px) rotate(-122deg) scaleY(1.2); } }
+@keyframes in-bar2 { 0%, 100% { transform: none; } 50% { transform: translate(1.6px, 0) rotate(-100deg) scaleY(1.15); } }
+@keyframes in-bar3 { 0%, 100% { transform: none; } 50% { transform: translate(-2px, -.4px) rotate(-80deg) scaleY(1.25); } }
+
+/* Reduced motion: the horse stands still with its wing raised, then the page fades in. */
+@media (prefers-reduced-motion: reduce) {
+  .intro { animation: in-failsafe 1ms 6s both !important; }
+  .intro-track { display: none; }
+  .intro-leave { opacity: 0; transition: opacity .3s !important; }
+}
+@media print { .intro { display: none; } }
